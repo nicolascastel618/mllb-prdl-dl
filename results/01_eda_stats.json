@@ -1,0 +1,93 @@
+{
+  "n_total": 50000,
+  "n_train_pool": 35000,
+  "n_test": 15000,
+  "train_pos_ratio": 0.4997142857142857,
+  "test_pos_ratio": 0.5006666666666667,
+  "missing_values": 0,
+  "html_tag_reviews_pct": 58.4,
+  "train_len_mean": 235.42162857142858,
+  "train_len_median": 177.0,
+  "train_len_p90": 460.0,
+  "train_len_p95": 602.0,
+  "train_len_max": 2505,
+  "pct_reviews_le_200": 58.14571428571429,
+  "raw_unique_words_train": 87789,
+  "total_tokens_train": 8239757,
+  "vocab_coverage_by_cutoff": {
+    "1000": 0.7710664282939412,
+    "5000": 0.9057477059092883,
+    "10000": 0.9470100877974921,
+    "20000": 0.9759093623756138,
+    "50000": 0.9948504549345326,
+    "87789": 1.0
+  },
+  "top_pos_words": [
+    [
+      "matthau",
+      3.689
+    ],
+    [
+      "superbly",
+      3.068
+    ],
+    [
+      "wonderfully",
+      2.973
+    ],
+    [
+      "captures",
+      2.959
+    ],
+    [
+      "perfection",
+      2.875
+    ],
+    [
+      "flawless",
+      2.864
+    ],
+    [
+      "timeless",
+      2.788
+    ],
+    [
+      "bourne",
+      2.757
+    ]
+  ],
+  "top_neg_words": [
+    [
+      "boll",
+      -6.258
+    ],
+    [
+      "stinker",
+      -4.974
+    ],
+    [
+      "waste",
+      -4.039
+    ],
+    [
+      "unwatchable",
+      -3.738
+    ],
+    [
+      "unfunny",
+      -3.694
+    ],
+    [
+      "drivel",
+      -3.595
+    ],
+    [
+      "incoherent",
+      -3.479
+    ],
+    [
+      "awful",
+      -3.473
+    ]
+  ]
+}
