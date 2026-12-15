@@ -1,0 +1,15 @@
+
+.venv/
+__pycache__/
+
+data/
+datasets/
+checkpoints/
+weights/
+logs/
+wandb/
+*.pt
+*.pth
+*.onnx
+*.h5
+*.ckpt
