@@ -176,15 +176,17 @@ def train_hf_model(
     device: torch.device,
     lr: float,
     epochs: int = 2,
-    batch_size: int = 8,
-    grad_accum: int = 2,
+    batch_size: int = 16,
+    grad_accum: int = 1,
 ) -> Tuple[torch.nn.Module, List[float], float, float]:
     """Train a HuggingFace sequence classifier with optional fp16 mixed precision on CUDA."""
     optimizer = torch.optim.AdamW(
         [p for p in model.parameters() if p.requires_grad], lr=lr, weight_decay=0.01
     )
     loader = DataLoader(train_ds, batch_size=batch_size, shuffle=True)
-    use_amp = device.type == "cuda"
+    # Only enable fp16 AMP on GPUs with Tensor Cores (Compute Capability >= 7.0);
+    # Pascal GPUs like MX250 (sm_61) execute fp16 slower than fp32.
+    use_amp = device.type == "cuda" and torch.cuda.get_device_capability(device)[0] >= 7
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
     epoch_losses = []
