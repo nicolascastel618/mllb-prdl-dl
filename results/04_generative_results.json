@@ -1,0 +1,252 @@
+{
+  "device": "cuda",
+  "corpus": {
+    "n_chars": 144430,
+    "vocab_size": 45,
+    "seq_len": 80,
+    "stride": 3,
+    "n_train_windows": 43303,
+    "n_val_windows": 360,
+    "seed_prompt": "t very tired of sitting by her sister on the bank, and of having nothing to do: "
+  },
+  "models": {
+    "CharLSTM": {
+      "name": "CharLSTM",
+      "trainable_params": 309965,
+      "best_val_loss": 1.5017634630203247,
+      "best_val_ppl": 4.4895993359627075,
+      "final_train_loss": 0.7550320242967181,
+      "train_time_sec": 608.0797283649445,
+      "history": {
+        "train_loss": [
+          2.3171937082682796,
+          1.647701514278458,
+          1.4150711893360877,
+          1.264229754621106,
+          1.14103775009218,
+          1.03971952861598,
+          0.9600666557421401,
+          0.8992644135135428,
+          0.8514650118292346,
+          0.8121268464833862,
+          0.7805596982854934,
+          0.7550320242967181
+        ],
+        "val_loss": [
+          1.8201561133066813,
+          1.5795435481601292,
+          1.5017634630203247,
+          1.5053320778740777,
+          1.5371164295408462,
+          1.5952285210291544,
+          1.65777977042728,
+          1.7080863210890027,
+          1.7570957607693143,
+          1.7977390130360922,
+          1.837834236356947,
+          1.8708752658632066
+        ],
+        "val_ppl": [
+          6.172822034326753,
+          4.852740263408811,
+          4.4895993359627075,
+          4.505649608427422,
+          4.651158970635857,
+          4.929455427643757,
+          5.24764692006422,
+          5.518390938179688,
+          5.795581174790961,
+          6.035984741798921,
+          6.282916203786549,
+          6.493977869671204
+        ]
+      }
+    },
+    "CharMiniGPT": {
+      "name": "CharMiniGPT (Causal Transformer)",
+      "trainable_params": 165357,
+      "best_val_loss": 1.4793935192955865,
+      "best_val_ppl": 4.390282251868545,
+      "final_train_loss": 1.5449571284350794,
+      "train_time_sec": 1104.5730533599854,
+      "history": {
+        "train_loss": [
+          2.525898618543737,
+          2.086185118371509,
+          1.8512323876494055,
+          1.7407867328356923,
+          1.6810223182607704,
+          1.6425217721208045,
+          1.616095211446262,
+          1.596086762442731,
+          1.5797857026581654,
+          1.5664320730120773,
+          1.5553380625822157,
+          1.5449571284350794
+        ],
+        "val_loss": [
+          2.2018593258327908,
+          1.826670808262295,
+          1.673242712020874,
+          1.609943437576294,
+          1.565078886349996,
+          1.539125182893541,
+          1.5188953028784857,
+          1.5068707678053115,
+          1.4957822693718805,
+          1.487609510951572,
+          1.4830426269107395,
+          1.4793935192955865
+        ],
+        "val_ppl": [
+          9.041809550001467,
+          6.21316736295806,
+          5.329421586970873,
+          5.002528264707814,
+          4.783052238545998,
+          4.660511392021124,
+          4.5671770599737425,
+          4.51258774256327,
+          4.462826320043059,
+          4.42650135841606,
+          4.406332130323362,
+          4.390282251868545
+        ]
+      }
+    }
+  },
+  "sampling": {
+    "CharLSTM": {
+      "Greedy": {
+        "text": "the mock turtle said to the mock turtle so the thing to the thing as she had not to the thing as she had not to the thing as she had not to the thing as she had not to the thing as she had not to the thing as she had not to the thing as she had not to the thin",
+        "metrics": {
+          "unique_4gram_ratio": 0.20233463035019456,
+          "in_vocab_word_ratio": 0.9841269841269841,
+          "n_words": 63
+        }
+      },
+      "Temp T=0.2": {
+        "text": "the tried to the tried to alice to the the same thing to herself to her face in a little said to the first of the way of the words of the tried to herself her head to the the thing the tried to her first thing a little said alice to the the thought the rabbit ",
+        "metrics": {
+          "unique_4gram_ratio": 0.4708171206225681,
+          "in_vocab_word_ratio": 1.0,
+          "n_words": 55
+        }
+      },
+      "Temp T=0.5": {
+        "text": "the gryphon, 'it was the march hare was not out of the without hears and a bottle to get in the way of the thing the door off the that a long have to get up one hand in a sormouth, and the mock turtle so thing about the same would not talking of the taken the ",
+        "metrics": {
+          "unique_4gram_ratio": 0.7859922178988327,
+          "in_vocab_word_ratio": 0.9629629629629629,
+          "n_words": 54
+        }
+      },
+      "Temp T=0.8": {
+        "text": "the gryphon, who see, them good like to think as the king\non i sot she head the children said the queen to thing that she could not!' said the mouse was a preary to like to think as she rather should. 'pefection it was in me would not time it out fallantly me ",
+        "metrics": {
+          "unique_4gram_ratio": 0.7976653696498055,
+          "in_vocab_word_ratio": 0.9230769230769231,
+          "n_words": 52
+        }
+      },
+      "Temp T=1.0": {
+        "text": "the gryqured.\n\n'for a twime't\nbllied stearing as\nthe--le houtiay to begun to exach?' said alice in it, she was other dory offul; and yet even bice to get up, to han like to gaiden in the trying for the prosent goter the shoel, 'what you       o-fof--taked of t",
+        "metrics": {
+          "unique_4gram_ratio": 0.9260700389105059,
+          "in_vocab_word_ratio": 0.7045454545454546,
+          "n_words": 44
+        }
+      },
+      "Temp T=1.3": {
+        "text": "out i belt it\nloferelitt,' the llancle,' the hatter.-\nlathir is\nother?'\n\nalice little the fleat in sofurt to unot furds\nyoo ibjun,' ay: teep-s--pekep; \"noup, to han like to gaiden in the proqutif eltjest? she had alice in relwove that?'\n not look faltadrow me ",
+        "metrics": {
+          "unique_4gram_ratio": 0.9221789883268483,
+          "in_vocab_word_ratio": 0.6046511627906976,
+          "n_words": 43
+        }
+      },
+      "Top-k (k=5, T=0.8)": {
+        "text": "the tried to the treather; 'the creamest of much, and the whole\nthe hatter was a children a said to see the caterpillar took the house of cursion, who seat to her face was onling the gares were please the could beart of a ming the thing and thought that it mak",
+        "metrics": {
+          "unique_4gram_ratio": 0.8404669260700389,
+          "in_vocab_word_ratio": 0.8163265306122449,
+          "n_words": 49
+        }
+      },
+      "Top-k (k=10, T=0.8)": {
+        "text": "the tried to much fallow,\n    blly the poor oun in the withrom how shall as the could to say at all seemed to look at the caid on that: alice could not to her got a little that happened and better did not size out it must on, 'i don't be and looking take her h",
+        "metrics": {
+          "unique_4gram_ratio": 0.8715953307392996,
+          "in_vocab_word_ratio": 0.9038461538461539,
+          "n_words": 52
+        }
+      }
+    },
+    "CharMiniGPT": {
+      "Greedy": {
+        "text": "the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to the mock turtle turtle to ",
+        "metrics": {
+          "unique_4gram_ratio": 0.07782101167315175,
+          "in_vocab_word_ratio": 1.0,
+          "n_words": 50
+        }
+      },
+      "Temp T=0.2": {
+        "text": "the gryphon.\n\n'i don't the mock turtle you know the mock turtle of the mock turtle turtle a some to see the caterpillar the caterpillar.\n\n'i don't the mock turtle turtle was a little to say the cat the party the was to say the caterpillar the mock turtle was t",
+        "metrics": {
+          "unique_4gram_ratio": 0.4474708171206226,
+          "in_vocab_word_ratio": 1.0,
+          "n_words": 44
+        }
+      },
+      "Temp T=0.5": {
+        "text": "the gryphon, who see which a should not thing a looked to one as the could be say to herself at it caterpillar of face\nlooking on that it was began a let up soon the great of it the mock turtle of the for soup of a mock turtle the dormouse, and the little same",
+        "metrics": {
+          "unique_4gram_ratio": 0.8404669260700389,
+          "in_vocab_word_ratio": 1.0,
+          "n_words": 52
+        }
+      },
+      "Temp T=0.8": {
+        "text": "one i dear! the first them growll of the time was began the time to begun to eal his the king\nto mock turtle upon face look about that it:\n\n'she gryphon, you to hand began on,' said the rabbit was a join\nthe mock and curiously, 'you began the off faltadrow the",
+        "metrics": {
+          "unique_4gram_ratio": 0.8482490272373541,
+          "in_vocab_word_ratio": 0.9215686274509803,
+          "n_words": 51
+        }
+      },
+      "Temp T=1.0": {
+        "text": "one i dear! the first.\n\n'i gand like you king as the keep!' that to begun the sacchily: hearse, and seemed\nthe other dormoused on,'\nalice.\n\n'she gryphon, you to hand great on,' said the rabbit was a join\nthing growing withould the nabbit looked up.\n\nthere's mu",
+        "metrics": {
+          "unique_4gram_ratio": 0.9027237354085603,
+          "in_vocab_word_ratio": 0.8409090909090909,
+          "n_words": 44
+        }
+      },
+      "Temp T=1.3": {
+        "text": "one i dear! throffenly\nthe gandly ound,' the hatter.-\n'we\njust hot she trad teal his youh alsat it courst was,'\nthe doppy one just 'and teen, but know,\"now to other like wortainly momented treach a (just feel to fame coming like you by\na lock out faltadrow thi",
+        "metrics": {
+          "unique_4gram_ratio": 0.9416342412451362,
+          "in_vocab_word_ratio": 0.6444444444444445,
+          "n_words": 45
+        }
+      },
+      "Top-k (k=5, T=0.8)": {
+        "text": "the said this\nto the dormouse some to telling alice.\n\n'well that to begun the same the she can of they dry the could got to alice,' said the mock turtle, 'i'm got a little that it made trom and had the change to thing to herself seemed a looked up and it was t",
+        "metrics": {
+          "unique_4gram_ratio": 0.8132295719844358,
+          "in_vocab_word_ratio": 0.9803921568627451,
+          "n_words": 51
+        }
+      },
+      "Top-k (k=10, T=0.8)": {
+        "text": "one i dear! the more, two grandly out telling\nalice. 'they're as the could been the hatter.'\n\n'of they made curt the dormouse something to\nshe mouse was out stood not was so alice took the drather had for sight to make it me wouldn't my anything that a mock tu",
+        "metrics": {
+          "unique_4gram_ratio": 0.8949416342412452,
+          "in_vocab_word_ratio": 0.9148936170212766,
+          "n_words": 47
+        }
+      }
+    }
+  }
+}
