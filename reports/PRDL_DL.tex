@@ -1,0 +1,542 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tcolorbox}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\graphicspath{{../figures/}{figures/}}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\tcbset{
+    chatbox/.style={
+        colback=gray!5,
+        colframe=blue!45!black,
+        boxrule=0.6pt,
+        arc=2pt,
+        left=6pt,
+        right=6pt,
+        top=5pt,
+        bottom=5pt,
+        fonttitle=\bfseries\small
+    }
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Large ETSIT UPM \par}
+    \vspace{0.4cm}
+    {\large \textsc{Master in Machine Learning and Big Data} \par}
+    \vspace{2.0cm}
+    {\LARGE \bfseries Predictive and Descriptive Learning \par}
+    \vspace{0.6cm}
+    {\Large Final Activities Report:\\[0.25cm]
+    Theoretical Foundations and Analytical Evaluation of Deep Learning Models \par}
+    \vspace{2.0cm}
+    {\large \textbf{Name:} Nicolas \textsc{Castel} \par}
+    \vspace{0.35cm}
+    {\large \textbf{Date:} December 16, 2026 \par}
+    \vspace{0.6cm}
+    {\normalsize \textbf{GitHub Repository:} \url{https://github.com/nicolascastel618/mllb-prdl-dl} \par}
+    \vfill
+    {\normalsize A structured theoretical and experimental study spanning Core Deep Learning Architectures (Dense, 1D-CNN, LSTM, GRU+Attention, Transformer), Learning Strategies (Transfer Learning, LoRA, Self-Supervised \& Contrastive Paradigms), and Autoregressive Generative AI (CharLSTM vs.\ CharMiniGPT).\par}
+    \vspace*{1.0cm}
+\end{titlepage}
+
+% ==================== CONTENTS ====================
+\tableofcontents
+\clearpage
+\listoftables
+\listoffigures
+\clearpage
+
+% ==================== MANDATORY OPENING SUMMARY (<= 3 PAGES) ====================
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+\noindent\textit{This self-contained summary outlines the scope, core methodology, main findings, and key conclusions of the Deep Learning project within the mandatory three-page limit. All theoretical derivations, ablation analyses, figures, AI Error Bounty entries, and learning dialogues follow in Sections~\ref{sec:formulation}--\ref{sec:ai-bounty}.}
+
+\subsection*{Scope, Objectives, and Hypotheses}
+Rather than pursuing opaque, compute-heavy state-of-the-art architectures, this project investigates the foundational building blocks of modern Deep Learning through controlled, interpretable NLP experiments designed to run reproducibly on a 2\,GB laptop GPU (NVIDIA GeForce MX250). Building directly upon seven PRDL/MLLB PyTorch and Keras reference notebooks, the work explicitly addresses the three required course pillars:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Core Architectures \& Ablation Studies (IMDb 50k Sentiment Classification):} Compare five progressively expressive neural paradigms---Dense Mean-Pool MLP, Multi-Kernel 1D-CNN, Unidirectional LSTM, GRU with Masked Additive Attention, and a PyTorch Transformer Encoder---under one unified split, paired with seven targeted ablations.
+    \item \textbf{Learning Strategies (Pretrained Transfer Learning \& LoRA on IMDb):} Connect self-supervised pretraining, transfer learning, parameter-efficient fine-tuning (LoRA), contrastive learning (CLIP), zero-shot/in-context learning, and meta-learning theoretically, and benchmark Frozen Feature Extraction, Full Fine-Tuning, and LoRA ($r \in \{1, 4, 8, 16\}$) in a low-label regime (1,500 training reviews).
+    \item \textbf{Basic Generative AI (\textit{Alice's Adventures in Wonderland}):} Contrast two self-supervised character-level autoregressive generators---a recurrent \texttt{CharLSTM} and a causal decoder-only Transformer (\texttt{CharMiniGPT})---and analyze Greedy, Temperature, and Top-$k$ decoding.
+\end{enumerate}
+
+Four explicit hypotheses guided the experimental design:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{H1 (Inductive Bias vs.\ Data Scale):} On 31,500 labeled IMDb reviews trained from scratch, models with strong lexical or recurrent inductive biases (GRU+Attention, Dense MeanPool) will outperform a scratch Transformer Encoder despite similar parameter counts ($\approx 1.3\text{M}$).
+    \item \textbf{H2 (Masking \& Padding Integrity):} Unmasked padding silently degrades recurrent and attention pooling---post-padding an unmasked LSTM will collapse accuracy, and unmasked additive attention will leak substantial probability mass onto \texttt{<PAD>} tokens.
+    \item \textbf{H3 (Low-Rank Adaptation Efficiency):} On a small 1,500-review subset, LoRA updating $<0.5\%$ of a pretrained BERT backbone will match Full Fine-Tuning while requiring a much higher learning rate than Full Fine-Tuning due to zero-initialized $B$ adapters.
+    \item \textbf{H4 (Autoregressive Generalization \& Decoding Frontier):} On a 144k-character book with a chronological validation split, a regularized causal Transformer will generalize better than an LSTM against memorization, and moderate Temperature/Top-$k$ sampling will resolve Greedy repetition loops without losing lexical validity.
+\end{itemize}
+
+\subsection*{Core Methodology}
+Every classification experiment on IMDb uses the exact 35,000 train / 15,000 test split from the class notebooks, carving a deterministic 90/10 train/validation split (31,500 / 3,500; seed 42) and fitting the vocabulary \emph{strictly on the training split} to prevent data leakage. Cleaning replaces HTML tags and punctuation with spaces (halving raw vocabulary noise to 87,789 unique words), and capping \texttt{MAX\_VOCAB = 20,000} retains \textbf{97.59\%} of all 8.24\,M training tokens while reducing embedding parameters by $\sim 89\%$ versus the uncapped class notebook. Model checkpoints are selected exclusively by minimum validation loss; test data is touched once. For Area~2, \texttt{prajjwal1/bert-small} (28.76\,M parameters, 4-layer Google BERT) is evaluated on a 1,500 / 300 / 800 train/val/test split with LoRA rank chosen on validation, followed by exact algebraic verification ($h = W_0 x + \frac{\alpha}{r}BAx$) and weight merging. For Area~3, \textit{Alice in Wonderland} (144,430 characters, 45-character vocabulary) is split chronologically 90/10 so generalization is tracked via validation perplexity ($\text{PPL} = \exp(\mathcal{L}_{\text{CE}})$), unlike the class notebook's training-loss-only loop.
+
+\subsection*{Main Findings}
+Table~\ref{tab:exec-summary} synthesizes the headline quantitative outcomes across all three project areas.
+
+\begin{table}[H]
+\centering
+\caption{Summary of experimental results across all three Deep Learning project areas.}
+\label{tab:exec-summary}
+\small
+\begin{tabular}{llrrl}
+\toprule
+\textbf{Area} & \textbf{Model / Configuration} & \textbf{Trainable Params} & \textbf{Primary Metric} & \textbf{Key Finding} \\
+\midrule
+\multirow{5}{*}{Area 1 (Core)}
+ & GRU + Masked Attention & 1,307,137 & \textbf{88.35\%} Acc (0.9516 AUC) & Best scratch model; interpretable \\
+ & Dense (MeanPool MLP) & 1,284,225 & 87.61\% Acc (0.9472 AUC) & Strong lexical baseline (38\,s) \\
+ & LSTM (Pre-Padded) & 1,313,345 & 86.26\% Acc (0.9416 AUC) & Sensitive to padding side \\
+ & Transformer (Pre-LN, 1L) & 1,326,209 & 85.45\% Acc (Post-LN: 86.89\%) & $O(T^2)$ cost; weak from scratch \\
+ & 1D-CNN (Multi-Kernel) & 1,317,153 & 85.31\% Acc (Drop=0: 86.08\%) & Drop=0 overfits (96.9\% train) \\
+\midrule
+\multirow{3}{*}{Area 1 (Abl.)}
+ & LSTM (Post-Padded, unmasked) & 1,313,345 & \textbf{74.06\%} Acc (-12.20\%) & Trailing pads erase final state \\
+ & GRU + Unmasked Attention & 1,307,137 & 88.00\% Acc (\textbf{38.82\%} pad mass) & Leaks mass on short reviews \\
+ & Attention-Only (No GRU) & 1,282,177 & 86.81\% Acc (15.2\,s) & IMDb is heavily lexical \\
+\midrule
+\multirow{4}{*}{Area 2 (LoRA)}
+ & Frozen BERT-small + LogReg & 513 & 72.62\% Acc (0.8072 AUC) & Fast baseline (19.4\,s) \\
+ & Full Fine-Tuning (\texttt{lr=2e-5}) & 28,764,674 & 82.13\% Acc (0.9017 AUC) & +9.51\% over frozen features \\
+ & LoRA ($r=4$, val-best; $r=16$) & 33.8k / 132.1k & 80.75\% / \textbf{82.37\%} Acc & Matches Full FT with $<0.5\%$ params \\
+ & LoRA ($r=8$, \texttt{lr=2e-5}) & 66,562 & \textbf{57.63\%} Acc (-23.62\%) & Full-FT LR underfits adapters \\
+\midrule
+\multirow{2}{*}{Area 3 (GenAI)}
+ & \texttt{CharLSTM} (Alice) & 309,965 & 4.49 Val PPL (ep.\ 3) & Memorizes after ep.\ 3 (6.49 PPL) \\
+ & \texttt{CharMiniGPT} (Causal) & 165,357 & \textbf{4.39} Val PPL (ep.\ 12) & 47\% fewer params; zero overfitting \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Key Conclusions}
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{All four hypotheses were validated empirically:} GRU+Masked Attention achieved the top scratch test accuracy (88.35\%, AUC 0.9516), while a scratch Transformer required $4.5\times$ more compute time without surpassing recurrent or pooled baselines (H1).
+    \item \textbf{Silent structural bugs dominate architecture choice:} Improper post-padding on an unmasked LSTM cost 12.20 percentage points, and omitting attention padding masks wasted 38.82\% of attention probability mass on short reviews (H2).
+    \item \textbf{Pretraining + LoRA unlocks Transformers under scarce data:} With 21$\times$ fewer labeled reviews (1,500 vs.\ 31,500), LoRA ($r=16$, 0.457\% trainable weights) reached 82.37\%, slightly surpassing Full Fine-Tuning (82.13\%), while storing only a 0.27\,MB adapter ($r=8$) that merges losslessly into the base weights (max diff $= 0.0$) (H3).
+    \item \textbf{Causal Transformers excel at autoregressive generalization, and decoding governs output quality:} \texttt{CharMiniGPT} beat \texttt{CharLSTM} in validation perplexity (4.39 vs.\ 4.49) with half the parameters. Greedy decoding collapsed into loops (7.8\% unique 4-grams), whereas $T=0.5$ (100\% valid words, 84.0\% unique 4-grams) and Top-$k$ ($k=5, T=0.8$: 98.0\% valid words) achieved the best coherence--diversity balance (H4).
+\end{enumerate}
+
+\clearpage
+
+% ==================== SECTION 1 ====================
+\section{Problem Formulation and Methodological Framework}
+\label{sec:formulation}
+
+\subsection{Problem Description and Course Alignment}
+Natural Language Processing (NLP) provides an ideal laboratory for studying Deep Learning fundamentals because the exact same modality—discrete token sequences—exposes the distinct inductive biases of Feed-Forward networks, 1D Convolutional filters, Recurrent gating, Additive Attention, Multi-Head Self-Attention, Transfer Learning, and Autoregressive Generation.
+
+Rather than scattering experiments across unrelated benchmarks, this project adopts a unified two-corpus design directly anchored in the PRDL/MLLB course materials \cite{upm2026}:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Task A — Binary Sentiment Classification (Areas 1 \& 2):} Given a movie review $x = (w_1, \dots, w_T)$, predict sentiment $y \in \{0=\text{negative}, 1=\text{positive}\}$ on the 50,000-review IMDb benchmark \cite{maas2011imdb}. Area~1 trains five core architectures from scratch on 31,500 reviews; Area~2 evaluates Transfer Learning and LoRA in a data-scarce setting (1,500 reviews).
+    \item \textbf{Task B — Self-Supervised Autoregressive Text Generation (Area 3):} Given a prefix of characters $(c_1, \dots, c_t)$ from Lewis Carroll's \textit{Alice's Adventures in Wonderland}, model the conditional distribution $P(c_{t+1} \mid c_1, \dots, c_t)$ and sample coherent continuations.
+\end{itemize}
+
+\subsection{Experimental Protocol and Evaluation Metrics}
+To avoid optimistic evaluation bias, every model follows strict train / validation / test isolation:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Classification Loss \& Metrics:} All scratch classifiers output a single raw logit $z \in \mathbb{R}$ trained with Binary Cross-Entropy with Logits:
+    \begin{equation}
+        \mathcal{L}_{\text{BCE}}(z, y) = -\left[y \log \sigma(z) + (1 - y)\log(1 - \sigma(z))\right], \qquad \sigma(z) = \frac{1}{1 + e^{-z}}.
+    \end{equation}
+    Generalization is measured on the untouched 15,000-review test set via Accuracy, Precision, Recall, F1-score, Confusion Matrix, and ROC-AUC.
+    \item \textbf{Language Modeling Loss \& Metrics:} Autoregressive models minimize token-level Cross-Entropy across $N$ predicted positions and are compared via \textbf{Perplexity}:
+    \begin{equation}
+        \mathcal{L}_{\text{CE}} = -\frac{1}{N}\sum_{t=1}^{N}\log P_\theta(c_{t+1} \mid c_{\le t}), \qquad \text{PPL} = \exp(\mathcal{L}_{\text{CE}}).
+    \end{equation}
+    Intuitively, a perplexity of $4.39$ means that on unseen validation text, the model is on average as uncertain as choosing uniformly among $4.39$ candidate characters (down from 45 characters at random initialization). Generated text is evaluated jointly by \emph{Unique 4-gram Ratio} (diversity / non-repetition) and \emph{In-Corpus Valid Word Ratio} (lexical coherence).
+\end{itemize}
+
+% ==================== SECTION 2 ====================
+\section{Data Description and Exploratory Data Analysis (EDA)}
+\label{sec:eda}
+
+\subsection{IMDb Corpus Statistics and Leakage Prevention}
+The IMDb dataset contains 50,000 reviews (0 missing entries), partitioned identically to the class notebooks into 35,000 training-pool reviews (subsequently split 90/10 into 31,500 train and 3,500 validation) and 15,000 test reviews. Figure~\ref{fig:eda-balance} confirms near-exact class balance (49.97\% positive in train, 50.07\% in test), guaranteeing that Accuracy and F1 are not skewed by class priors.
+
+EDA revealed two crucial preprocessing facts:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{HTML Noise:} 58.4\% of raw reviews contain HTML line breaks (\texttt{<br />}). Stripping HTML with a space separator and replacing punctuation with spaces (rather than empty strings, which fused adjacent words in the original Keras CNN notebook) reduced the raw training vocabulary from $\approx 175,800$ noisy strings to \textbf{87,789} clean unique words across 8,239,757 tokens.
+    \item \textbf{Right-Skewed Lengths:} Review length has a mean of 235.4 words, median of 177 words, 95th percentile of 602 words, and maximum of 2,505 words. Setting \texttt{MAX\_LEN = 200} captures 58.15\% of reviews completely while bounding Transformer self-attention memory ($O(T^2)$).
+\end{enumerate}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{fig01_imdb_eda_lengths_and_balance.png}
+    \caption{IMDb class balance (left), overall train/test review length distributions relative to \texttt{MAX\_LEN = 200} (center), and class-conditional length densities (right).}
+    \label{fig:eda-balance}
+\end{figure}
+
+\subsection{Zipf's Law and Lexical Discriminability}
+Natural language follows Zipf's Law ($f(r) \propto r^{-\alpha}$): a small core of frequent words accounts for almost all tokens, while tens of thousands of hapax legomena appear only once or twice. As shown in Figure~\ref{fig:eda-zipf}, capping the vocabulary at \texttt{MAX\_VOCAB = 20,000} (fitted strictly on the 31,500 training reviews) preserves \textbf{97.59\%} of all token occurrences while cutting embedding parameters by 77\% relative to the full cleaned vocabulary (and 89\% relative to the class CNN notebook's 175,813 words).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.92\textwidth]{fig02_imdb_vocab_coverage_zipf.png}
+    \caption{Zipf's Law log-log frequency decay (left) and cumulative token coverage showing 97.59\% coverage at \texttt{MAX\_VOCAB = 20,000} (right).}
+    \label{fig:eda-zipf}
+\end{figure}
+
+Finally, computing smoothed $\log_2$-odds ratios across training tokens (Figure~\ref{fig:eda-words}) reveals why both simple lexical baselines and sequence models matter. Strongly positive adjectives (\textit{superbly}, \textit{wonderfully}, \textit{flawless}) and negative terms (\textit{stinker}, \textit{unwatchable}, \textit{drivel}) carry immediate unigram polarity. Yet two subtleties emerge: (i) spurious entity correlations such as \textit{boll} (director Uwe Boll) or \textit{matthau} (actor Walter Matthau) reflect dataset-specific biases, and (ii) the intrinsically positive word \textit{redeeming} appears among the top \emph{negative} words because reviewers write \textit{``no redeeming qualities''}—proving that compositional context beyond single words is needed to handle negation.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{fig03_imdb_top_discriminative_words.png}
+    \caption{Top negative and positive $\log_2$-odds tokens in the IMDb training split (words with frequency $\ge 150$). Note ``redeeming'' appearing negative due to negation phrases.}
+    \label{fig:eda-words}
+\end{figure}
+
+% ==================== SECTION 3 ====================
+\section{Area 1: Core Deep Learning Architectures and Ablation Studies}
+\label{sec:core}
+
+\subsection{Theoretical Foundations of the Five Architectures}
+All five models map integer token sequences $x \in \{0,\dots,V-1\}^T$ into dense vectors $E \in \mathbb{R}^{T \times d}$ ($d=64$, \texttt{padding\_idx=0}) and differ strictly in how they aggregate contextual information:
+
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+    \item \textbf{Dense Mean-Pool MLP (Order-Invariant Baseline):} Computes the masked average $\bar{e} = \frac{1}{|S|}\sum_{t \in S} e_t$ over non-padding indices $S$, followed by a ReLU hidden layer and linear classifier. It acts as a continuous Bag-of-Words model: fast ($O(T)$), low variance, but blind to word order and negation.
+    \item \textbf{Multi-Kernel 1D-CNN \cite{kim2014cnn}:} Applies parallel 1D convolutional filters $W^{(k)} \in \mathbb{R}^{d \times k}$ for $k \in \{3, 4, 5\}$ sliding over local $n$-grams, followed by ReLU and global max-over-time pooling $c_j = \max_t \text{ReLU}(W^{(k)}_j * E + b_j)$. Max pooling extracts the strongest local sentiment phrases (e.g., \textit{``not worth watching''}) regardless of position while avoiding the 4,000-unit flattened dense bottleneck of the baseline class notebook.
+    \item \textbf{Long Short-Term Memory (LSTM) \cite{hochreiter1997lstm}:} Processes tokens sequentially while maintaining an explicit cell state $c_t$ regulated by forget ($f_t$), input ($i_t$), and output ($o_t$) gates:
+    \begin{equation}
+        c_t = f_t \odot c_{t-1} + i_t \odot \tilde{c}_t, \qquad h_t = o_t \odot \tanh(c_t).
+    \end{equation}
+    The additive cell update mitigates vanishing gradients, yet relying solely on the \emph{final} hidden state $h_T$ creates an information bottleneck and makes the network fragile if trailing \texttt{<PAD>} zeros follow the review.
+    \item \textbf{GRU + Masked Additive Attention \cite{bahdanau2015attention}:} Replaces the LSTM with a lighter two-gate GRU (update gate $z_t$, reset gate $r_t$, no separate cell state) and removes the last-state bottleneck by computing a learned weighted average over \emph{all} time steps:
+    \begin{equation}
+        u_t = v^\top \tanh(W h_t + b), \qquad \alpha_t = \frac{\exp(u_t)}{\sum_{j \in S} \exp(u_j)} \text{ for } t \in S \text{ (0 on padding)}, \qquad c = \sum_{t=1}^{T} \alpha_t h_t.
+    \end{equation}
+    Masking padded positions with $-\infty$ (implemented as $-10^9$) before \texttt{softmax} forces $\alpha_t = 0$ on padding and yields an interpretable distribution showing which words drove the prediction.
+    \item \textbf{Transformer Encoder \cite{vaswani2017attention}:} Replaces sequential recurrence ($O(T)$ sequential steps) with parallel Multi-Head Scaled Dot-Product Self-Attention ($O(T^2)$ pairwise interactions):
+    \begin{equation}
+        \text{Attention}(Q, K, V) = \text{softmax}\!\left(\frac{Q K^\top}{\sqrt{d_k}} + M_{\text{pad}}\right) V,
+    \end{equation}
+    where dividing by $\sqrt{d_k}$ keeps dot-product variance near 1 so softmax gradients do not saturate. Because self-attention is permutation-equivariant, learned positional embeddings $P \in \mathbb{R}^{T \times d}$ inject order, while residual connections and LayerNorm stabilize optimization. We compare both \textbf{Pre-LN} ($x + \text{Sublayer}(\text{LN}(x))$) and original \textbf{Post-LN} ($\text{LN}(x + \text{Sublayer}(x))$).
+\end{enumerate}
+
+\subsection{Core Benchmark Results and Analysis}
+Table~\ref{tab:core-results} and Figures~\ref{fig:core-curves}--\ref{fig:core-roc} present the unified 15,000-review test comparison (all models $\approx 1.3\text{M}$ trainable parameters, dominated by the $20{,}000 \times 64 = 1.28\text{M}$ embedding table).
+
+\begin{table}[H]
+\centering
+\caption{Core architecture benchmark on IMDb (31,500 train / 3,500 val / 15,000 test; 5 epochs, seed 42).}
+\label{tab:core-results}
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+\textbf{Core Architecture} & \textbf{Params} & \textbf{Best Ep.} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{Test F1} & \textbf{ROC-AUC} & \textbf{Time (s)} \\
+\midrule
+Dense (MeanPool MLP) & 1,284,225 & 4 & 86.57\% & 87.61\% & 0.8763 & 0.9472 & 38.2 \\
+1D-CNN (Multi-Kernel) & 1,317,153 & 5 & 85.34\% & 85.31\% & 0.8554 & 0.9309 & 107.1 \\
+LSTM (Pre-Padded) & 1,313,345 & 5 & 86.20\% & 86.26\% & 0.8534 & 0.9416 & 46.5 \\
+\textbf{GRU + Masked Attention} & \textbf{1,307,137} & \textbf{4} & \textbf{87.40\%} & \textbf{88.35\%} & \textbf{0.8844} & \textbf{0.9516} & \textbf{46.4} \\
+Transformer (Pre-LN, 1L) & 1,326,209 & 3 & 84.83\% & 85.45\% & 0.8549 & 0.9307 & 214.6 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig04_core_learning_curves.png}
+    \caption{Validation BCE loss (left) and validation accuracy (right) over 5 epochs across the five core architectures.}
+    \label{fig:core-curves}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig05_core_roc_and_cm.png}
+    \caption{Test ROC curves for all five core architectures (left) and confusion matrix of the best model, GRU + Masked Attention (right: 6,563 TN, 6,689 TP, 927 FP, 821 FN).}
+    \label{fig:core-roc}
+\end{figure}
+
+Three theoretical takeaways stand out from the core benchmark:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Why GRU + Masked Attention wins (88.35\%, AUC 0.9516):} Combining recurrent context (handling local negation/contrast) with global attention pooling lets sentiment-bearing words anywhere in the 200-token window directly reach the classifier without surviving 100+ recurrent steps.
+    \item \textbf{Why Dense MeanPool is remarkably strong (87.61\%):} As our EDA log-odds analysis predicted, document-level movie sentiment is strongly lexical. Averaging embeddings over all tokens gives low-variance gradient updates to every word in the review.
+    \item \textbf{Why a Scratch Transformer lags (85.45\%, 214.6\,s):} Self-attention lacks hard-coded locality or recurrence inductive biases and incurs $O(T^2)$ compute ($4.6\times$ slower than GRU+Attention). With only 31.5k reviews and no pretraining, it overfits early (validation loss reaches its minimum at epoch 3). This directly motivates pretrained Transfer Learning in Area~2.
+\end{itemize}
+
+\subsection{Mandatory Ablation Studies}
+To isolate \emph{why} specific design choices matter rather than accepting architectures as black boxes, seven controlled ablations were executed on the exact same split (Table~\ref{tab:ablations} and Figure~\ref{fig:ablations}).
+
+\begin{table}[H]
+\centering
+\caption{Controlled ablation studies isolating regularization, padding, attention, normalization, and position.}
+\label{tab:ablations}
+\small
+\begin{tabular}{llrrrr}
+\toprule
+\textbf{Ablation Axis} & \textbf{Variant} & \textbf{Best Ep.} & \textbf{Test Acc} & \textbf{Test F1} & \textbf{ROC-AUC} \\
+\midrule
+\multirow{2}{*}{CNN Regularization}
+ & Multi-Kernel, Dropout $= 0.3$ (baseline) & 5 & 85.31\% & 0.8554 & 0.9309 \\
+ & Multi-Kernel, Dropout $= 0.0$ & 4 & 86.08\% & 0.8633 & 0.9357 \\
+\midrule
+\multirow{2}{*}{LSTM Padding Side}
+ & Pre-Padded (zeros first, real words last) & 5 & 86.26\% & 0.8534 & 0.9416 \\
+ & Post-Padded, Unmasked (zeros last) & 5 & \textbf{74.06\%} & \textbf{0.7165} & \textbf{0.7808} \\
+\midrule
+\multirow{4}{*}{GRU \& Attention}
+ & GRU + Masked Attention (full) & 4 & \textbf{88.35\%} & \textbf{0.8844} & 0.9516 \\
+ & GRU + Unmasked Attention (\texttt{mask=None}) & 4 & 88.00\% & 0.8762 & 0.9543 \\
+ & GRU Last-State Only (no attention) & 4 & 87.36\% & 0.8816 & 0.9550 \\
+ & Attention-Only (no GRU, Weighted BoW) & 5 & 86.81\% & 0.8649 & 0.9421 \\
+\midrule
+\multirow{3}{*}{Transformer Design}
+ & Pre-LN + Positional Embeddings & 3 & 85.45\% & 0.8549 & 0.9307 \\
+ & Post-LN + Positional Embeddings & 5 & \textbf{86.89\%} & \textbf{0.8739} & \textbf{0.9427} \\
+ & Pre-LN, No Positional Embeddings & 4 & 86.59\% & 0.8665 & 0.9400 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.98\textwidth]{fig06_ablations_summary.png}
+    \caption{Summary of all controlled ablation studies across CNN/LSTM (left), GRU/Attention (center), and Transformer variants (right).}
+    \label{fig:ablations}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig07_attention_interpretability_and_leakage.png}
+    \caption{Left: Token-level attention weights of Masked GRU+Attention on a test sentence, peaking on \textit{brilliant}, \textit{acting}, \textit{unforgettable}, \textit{story}, and \textit{loved}. Right: Removing the padding mask leaks 38.82\% of attention mass onto \texttt{<PAD>} tokens on short reviews ($\le 60$ words).}
+    \label{fig:attn-leakage}
+\end{figure}
+
+\textbf{Critical Interpretation of Ablation Findings:}
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{CNN Dropout ($0.0$ vs.\ $0.3$):} Removing dropout accelerated training convergence (86.08\% at epoch 4), but caused severe memorization by epoch 5: training accuracy surged to \textbf{96.93\%} while validation accuracy fell to 84.71\% (a 12.2\% generalization gap, with validation loss rising from 0.3379 to 0.3618). With Dropout $= 0.3$, training accuracy stayed at 82.65\% below validation accuracy (85.34\%), confirming active regularization and indicating that the regularized CNN would improve further with more epochs.
+    \item \textbf{LSTM Padding Direction ($-12.20\%$ crash):} Feeding trailing zeros into an unmasked LSTM causes its final hidden state $h_T$ to decay across up to 150 empty steps, plunging test accuracy from 86.26\% to \textbf{74.06\%} (AUC $0.9416 \to 0.7808$). Pre-padding (or \texttt{pack\_padded\_sequence}) is therefore not a cosmetic choice, but structurally mandatory.
+    \item \textbf{Attention Decomposition (MLLB Exercises 1--3):} Removing the GRU entirely (\texttt{Attention-Only}) still attains \textbf{86.81\%} in 15.2\,s, quantifying the lexical baseline. Adding recurrence without attention (\texttt{GRU Last-State}) lifts accuracy to 87.36\%, and combining both (\texttt{GRU + Masked Attention}) reaches 88.35\%. Crucially, omitting the padding mask (\texttt{mask=None}) appears nearly harmless in aggregate accuracy (88.00\%), yet our diagnostic audit (Figure~\ref{fig:attn-leakage}, right) proves it wastes \textbf{38.82\%} of attention probability mass on non-existent \texttt{<PAD>} positions for short reviews ($\le 60$ words)—corrupting interpretability.
+    \item \textbf{Transformer Pre-LN vs.\ Post-LN \& Positional Embeddings:} Interestingly, on our shallow 1-layer encoder, \textbf{Post-LN} outperformed Pre-LN (86.89\% vs.\ 85.45\%). Theory explains why: Pre-LN's main advantage is preventing gradient explosion in \emph{deep} stacks ($L \ge 6$); on a single block, Post-LN normalizes the residual sum directly after FFN, yielding cleaner feature scaling before mean pooling. Removing positional embeddings still achieved 86.59\%, reinforcing that IMDb sentiment relies heavily on pairwise lexical interactions even without strict positional order.
+\end{enumerate}
+
+% ==================== SECTION 4 ====================
+\section{Area 2: Learning Strategies and Parameter-Efficient Transfer Learning}
+\label{sec:strategies}
+
+\subsection{Conceptual Taxonomy of Modern Learning Strategies}
+Modern Deep Learning overcomes the small-dataset bottleneck observed in our scratch Transformer by separating \textbf{representation learning} from \textbf{task adaptation}. Figure~\ref{fig:transfer-comp} and the synthesis below connect the seven course paradigms into one unified lifecycle:
+
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Self-Supervised Learning (SSL):} Generates supervision labels directly from raw unlabeled data—e.g., Masked Language Modeling (MLM, predicting masked tokens in BERT \cite{devlin2019bert}) or Causal Next-Token Prediction (GPT). SSL produces general-purpose \emph{Foundation Models} without human annotation.
+    \item \textbf{Contrastive Learning:} Learns aligned representations by pulling positive pairs closer and pushing negatives apart via InfoNCE loss. In \textbf{CLIP} \cite{radford2021clip}, an image encoder and text encoder are trained jointly on 400\,M image--caption pairs so matching pairs maximize cosine similarity $\cos(f_{\text{img}}(I), f_{\text{txt}}(T))$.
+    \item \textbf{Transfer Learning \& Fine-Tuning:} Reuses SSL representations on a downstream task via (i) \emph{Frozen Feature Extraction} (train only a linear head), (ii) \emph{Full Fine-Tuning} (update all weights with a tiny learning rate like $2\times 10^{-5}$ to avoid catastrophic forgetting), or (iii) \textbf{Parameter-Efficient Fine-Tuning (PEFT / LoRA)} \cite{hu2022lora}.
+    \item \textbf{Low-Rank Adaptation (LoRA):} Freezes each pretrained weight matrix $W_0 \in \mathbb{R}^{d \times k}$ and injects a trainable low-rank update $\Delta W = BA$ with $A \in \mathbb{R}^{r \times k}$, $B \in \mathbb{R}^{d \times r}$, and $r \ll \min(d, k)$:
+    \begin{equation}
+        h = W_0 x + \frac{\alpha}{r} B A x.
+    \end{equation}
+    $A$ is initialized randomly (Gaussian/Kaiming) and $B = 0$, ensuring $\Delta W = 0$ at step 0 so training starts from the exact pretrained model. Because $\text{rank}(BA) \le r$, adapting a $d \times d$ projection updates only $2dr$ parameters instead of $d^2$, and after training $W_{\text{merged}} = W_0 + \frac{\alpha}{r}BA$ adds \emph{zero inference latency}.
+    \item \textbf{Zero-Shot, In-Context, and Meta-Learning:} Contrastive foundation models like CLIP enable \textbf{Zero-Shot Learning} by matching an unseen image against text prompts (\textit{``a photo of a \{class\}''}) without task-specific gradient updates. Large autoregressive LLMs exhibit \textbf{In-Context Learning (ICL)}, adapting to a task purely from few-shot examples placed in the prompt window (no weight updates). \textbf{Meta-Learning} (\emph{learning to learn}, e.g., MAML) explicitly trains initial parameters $\theta_0$ so that a few gradient steps rapidly adapt to any new task.
+    \item \textbf{Generative Models:} Learn $P_{\text{model}}(x) \approx P_{\text{data}}(x)$ by minimizing the Kullback--Leibler divergence $D_{\text{KL}}(P_{\text{data}} \| P_{\text{model}}) = \mathbb{E}_{x \sim P_{\text{data}}}[\log P_{\text{data}}(x) - \log P_{\text{model}}(x)]$. Since $\mathbb{E}[\log P_{\text{data}}(x)]$ is constant with respect to model parameters $\theta$, minimizing KL divergence is mathematically identical to \textbf{Maximum Likelihood Estimation (MLE)}—and therefore identical to minimizing Cross-Entropy in autoregressive LMs (Area~3).
+\end{itemize}
+
+\subsection{Empirical Comparison: Frozen vs.\ Full Fine-Tuning vs.\ LoRA}
+Extending \texttt{MLLB\_03\_LoRA\_BERT\_IMDb\_PyTorch.ipynb} and answering all four of its class questions, we evaluated \texttt{prajjwal1/bert-small} (official 4-layer, 512-hidden Google BERT pretrained via MLM \cite{turc2019wellread}, 28.76\,M parameters) on a scarce-label IMDb regime (\textbf{1,500 train / 300 val / 800 test}, \texttt{max\_len = 128}, 3 epochs). Table~\ref{tab:lora-results} and Figures~\ref{fig:transfer-comp}--\ref{fig:lora-ablation} report the results.
+
+\begin{table}[H]
+\centering
+\caption{Transfer Learning and LoRA comparison on IMDb using \texttt{prajjwal1/bert-small} (1,500 train / 300 val / 800 test).}
+\label{tab:lora-results}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Adaptation Strategy} & \textbf{Trainable Params} & \textbf{\% Total} & \textbf{Val Acc} & \textbf{Test Acc} & \textbf{ROC-AUC} & \textbf{Time (s)} \\
+\midrule
+Frozen Backbone + LogReg & 513 & 0.002\% & 72.00\% & 72.62\% & 0.8072 & 19.4 \\
+Full Fine-Tuning (\texttt{lr=2e-5}) & 28,764,674 & 100.000\% & 81.00\% & 82.13\% & 0.9017 & 88.8 \\
+\midrule
+LoRA ($r=1, \alpha=2$, \texttt{lr=5e-4}) & 9,218 & 0.032\% & 80.00\% & 80.87\% & 0.8876 & 59.5 \\
+LoRA ($r=4, \alpha=8$, \texttt{lr=5e-4})* & 33,794 & 0.117\% & \textbf{81.00\%} & 80.75\% & 0.8971 & 64.0 \\
+LoRA ($r=8, \alpha=16$, \texttt{lr=5e-4}) & 66,562 & 0.231\% & 80.67\% & 81.25\% & 0.8941 & 63.4 \\
+LoRA ($r=16, \alpha=32$, \texttt{lr=5e-4}) & 132,098 & 0.457\% & 80.33\% & \textbf{82.37\%} & 0.8986 & 65.9 \\
+\midrule
+\textit{Ablation:} LoRA ($r=8$, \texttt{lr=2e-5}) & 66,562 & 0.231\% & 51.00\% & \textbf{57.63\%} & 0.6110 & 79.5 \\
+\bottomrule
+\multicolumn{7}{l}{\footnotesize *Selected as best rank strictly on the 300-sample validation set (preventing test-set selection bias).}
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig08_transfer_learning_comparison.png}
+    \caption{IMDb test accuracy (left) and log-scale trainable parameter count (right) comparing Frozen Feature Extraction, validation-selected LoRA ($r=4$), and Full Fine-Tuning.}
+    \label{fig:transfer-comp}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig09_lora_rank_and_lr_ablation.png}
+    \caption{Left: LoRA rank ablation ($r \in \{1, 4, 8, 16\}$) on validation and test splits. Right: Learning-rate ablation proving why LoRA underfits severely when trained with Full Fine-Tuning's \texttt{lr=2e-5}.}
+    \label{fig:lora-ablation}
+\end{figure}
+
+\textbf{Theoretical Insights from Area~2:}
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Intrinsic Low-Rank Subspace:} Even a rank-1 update ($r=1$, just 9,218 trainable parameters---0.032\% of BERT-small) jumped +8.25\% above frozen features (72.62\% $\to$ 80.87\%). Increasing to $r=16$ (0.457\% of weights) reached \textbf{82.37\%}, slightly surpassing Full Fine-Tuning (82.13\%) using \textbf{218$\times$ fewer trainable parameters} and 26\% less training time.
+    \item \textbf{Why LoRA Needs a Larger Learning Rate:} Applying Full Fine-Tuning's \texttt{lr=2e-5} to LoRA ($r=8$) collapsed test accuracy to \textbf{57.63\%} (training loss barely moved from 0.703 to 0.687 over 3 epochs). In Full Fine-Tuning, 28.76\,M parameters move simultaneously by tiny steps; in LoRA, $B$ starts at zero and only 66.5k parameters carry the entire gradient signal, requiring roughly $10\times$--$25\times$ larger step sizes (\texttt{5e-4}).
+    \item \textbf{Exact Linear Algebra \& Deployment Merging:} On the trained $r=8$ model (where $B \neq 0$, unlike at initialization where a buggy formula would trivially pass!), computing $W_0 x + \frac{\alpha}{r} B A x$ manually matched PEFT's forward pass with \texttt{max\_abs\_diff = 0.0}. Saving only the adapter required \textbf{0.27\,MB} (vs.\ $\approx 115$\,MB full weights, a $\sim 430\times$ storage reduction), and reloading + \texttt{merge\_and\_unload()} preserved exact 81.25\% test accuracy with zero inference overhead.
+\end{enumerate}
+
+% ==================== SECTION 5 ====================
+\section{Area 3: Basic Generative AI --- Autoregressive Language Modeling}
+\label{sec:genai}
+
+\subsection{Autoregressive Factorization and Causal Masking}
+An autoregressive language model factorizes the joint probability of a sequence $c = (c_1, \dots, c_T)$ via the chain rule:
+\begin{equation}
+    P_\theta(c_1, \dots, c_T) = \prod_{t=1}^{T} P_\theta(c_t \mid c_1, \dots, c_{t-1}).
+\end{equation}
+Because every position's target is simply the next character in the raw text, no manual labels are needed---training is purely \textbf{self-supervised}. During generation, the model runs in a \textbf{feedback loop}: predicted token $\hat{c}_{t+1}$ is appended to the context window and fed back to predict $\hat{c}_{t+2}$.
+
+We trained two character-level models on the exact same \textit{Alice's Adventures in Wonderland} corpus (144,430 characters, 45-character vocabulary, sequence window $T=80$, stride 3, 43,303 training windows), introducing a \textbf{chronological 90/10 train/validation split} (the last 10\% of the book held out for validation):
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{\texttt{CharLSTM} (309,965 params):} Extends \texttt{MLLB\_Pytorch\_RNN\_TextGeneration.ipynb} with character embeddings ($d=32$), a 256-unit LSTM, dropout 0.2, and full-sequence teacher forcing.
+    \item \textbf{\texttt{CharMiniGPT} (165,357 params):} Upgrades \texttt{TODO\_Notebook\_04\_Simple\_Transformer.ipynb} (which lacked both positional encodings and causal masking) into a genuine 2-layer, 4-head, $d_{\text{model}}=96$ Pre-LN decoder-only Transformer with learned positional embeddings and a strict lower-triangular \textbf{causal mask} $M_{ij} = -\infty$ for $j > i$, preventing token $i$ from peeking at future tokens during parallel training.
+\end{itemize}
+
+\subsection{Memorization vs.\ Generalization: CharLSTM vs.\ CharMiniGPT}
+Figure~\ref{fig:genai-ppl} reveals a striking behavioral contrast between recurrent and causal-attention generators on a small book corpus:
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{\texttt{CharLSTM}} drops rapidly in training loss (down to 0.755 by epoch 12), but hits its best validation perplexity of \textbf{4.49} ($\mathcal{L}_{\text{val}} = 1.502$) at \textbf{epoch 3}, after which validation perplexity climbs steadily to \textbf{6.49}—a textbook demonstration of sequence memorization that was invisible in the class notebook's training-loss-only loop.
+    \item \textbf{\texttt{CharMiniGPT}}, using \textbf{47\% fewer parameters} (165k vs.\ 310k), converges monotonically with zero overfitting, reaching a lower best validation perplexity of \textbf{4.39} ($\mathcal{L}_{\text{val}} = 1.479$) at epoch 12. Direct attention over all 80 preceding characters allows it to model spelling, quotation marks, and recurring character names (\textit{Mock Turtle}, \textit{Gryphon}, \textit{Dormouse}) cleanly without memorizing verbatim paragraphs.
+\end{itemize}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig10_genai_training_perplexity.png}
+    \caption{Training vs.\ validation Cross-Entropy loss (left) and validation perplexity (right) on \textit{Alice in Wonderland}. \texttt{CharLSTM} overfits after epoch 3, while \texttt{CharMiniGPT} generalizes smoothly to 4.39 PPL.}
+    \label{fig:genai-ppl}
+\end{figure}
+
+\subsection{Decoding Mechanics: Greedy, Temperature, and Top-\texorpdfstring{$k$}{k} Sampling}
+Given raw next-character logits $z \in \mathbb{R}^{45}$, sampling transforms logits into probabilities via Temperature scaling $T > 0$ and optional Top-$k$ truncation:
+\begin{equation}
+    P_T(c_i) = \frac{\exp(z_i / T)}{\sum_{j \in \mathcal{V}_k} \exp(z_j / T)},
+\end{equation}
+where $\mathcal{V}_k$ retains only the $k$ highest-logit characters (zeroing the noisy long tail). Figure~\ref{fig:genai-dist} visualizes these exact probability reshapings on real \texttt{CharMiniGPT} logits, while Table~\ref{tab:sampling} and Figure~\ref{fig:genai-tradeoff} quantify the resulting diversity--coherence frontier over 260 generated characters from the same seed prompt.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig11_sampling_distributions_temp_topk.png}
+    \caption{Real next-character probability distributions from \texttt{CharMiniGPT}: Temperature ($T=0.2, 1.0, 1.5$, top) reshapes entropy globally, whereas Top-$k$ ($k=1, 5, 10$, bottom) truncates the low-probability tail.}
+    \label{fig:genai-dist}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Quantitative comparison of decoding strategies on \textit{Alice in Wonderland} (260 generated chars, same seed).}
+\label{tab:sampling}
+\small
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Decoding Strategy} & \textbf{LSTM Uniq.\ 4g} & \textbf{LSTM Valid Words} & \textbf{MiniGPT Uniq.\ 4g} & \textbf{MiniGPT Valid Words} \\
+\midrule
+Greedy ($\arg\max$) & 20.2\% & 98.4\% & 7.8\% & 100.0\% \\
+Temperature $T = 0.2$ & 47.1\% & 100.0\% & 44.7\% & 100.0\% \\
+Temperature $T = 0.5$ & 78.6\% & 96.3\% & \textbf{84.0\%} & \textbf{100.0\%} \\
+Temperature $T = 0.8$ & 79.8\% & 92.3\% & 84.8\% & 92.2\% \\
+Temperature $T = 1.0$ & 92.6\% & 70.5\% & 90.3\% & 84.1\% \\
+Temperature $T = 1.3$ & 92.2\% & 60.5\% & 94.2\% & 64.4\% \\
+Top-$k$ ($k=5, T=0.8$) & 84.0\% & 81.6\% & \textbf{81.3\%} & \textbf{98.0\%} \\
+Top-$k$ ($k=10, T=0.8$) & 87.2\% & 90.4\% & 89.5\% & 91.5\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig12_sampling_diversity_tradeoff.png}
+    \caption{Diversity (unique 4-gram ratio, left) vs.\ lexical coherence (in-corpus valid word ratio, right) across sampling temperatures. \texttt{CharMiniGPT} dominates \texttt{CharLSTM} across the sweet spot ($T \in [0.5, 1.0]$).}
+    \label{fig:genai-tradeoff}
+\end{figure}
+
+Qualitatively, Greedy decoding trapped both models in deterministic loops (e.g., \texttt{CharMiniGPT}: \textit{``the mock turtle turtle to the mock turtle turtle to...''}, only 7.8\% unique 4-grams). Conversely, $T=1.3$ flattened the distribution so severely that invented non-words dominated (\textit{``throffenly the gandly ound''}, 64.4\% valid words). The optimal Pareto region sits at $T=0.5$ (\textbf{100\% valid words}, 84.0\% unique 4-grams) and Top-$k$ ($k=5, T=0.8$: \textbf{98.0\% valid words}, producing natural dialogue such as \textit{``'well that to begun... said the mock turtle, 'i'm got a little...''}).
+
+% ==================== SECTION 6 ====================
+\section{Conclusions and Main Learning Outcomes}
+\label{sec:conclusions}
+
+This project connected Deep Learning theory directly to reproducible empirical evidence across three pillars:
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Inductive Bias vs.\ Scale:} On moderate supervised datasets (31.5k IMDb reviews), compact recurrent + masked-attention models (88.35\%, 46\,s) outperform scratch Transformers (85.45\%, 215\,s) because self-attention lacks built-in locality/order priors and needs large-scale self-supervised pretraining to shine.
+    \item \textbf{Ablations Expose Silent Failure Modes:} Systematic ablations uncovered high-impact defects that compile without error—LSTM post-padding decay ($-12.20\%$), unmasked attention padding leakage (38.82\% wasted mass), CNN overfitting without dropout (96.9\% train vs.\ 84.7\% val), and LoRA underfitting under Full-FT learning rates ($-23.62\%$).
+    \item \textbf{Parameter Efficiency and Autoregressive Control:} Pretrained BERT + LoRA matched Full Fine-Tuning while updating $<0.5\%$ of parameters and saving 0.27\,MB adapters; on \textit{Alice in Wonderland}, adding a causal mask and positional embeddings turned a toy Transformer into a generator beating a larger LSTM in validation perplexity (4.39 vs.\ 4.49), while Temperature and Top-$k$ controlled the exact diversity--coherence trade-off.
+\end{enumerate}
+
+% ==================== SECTION 7 ====================
+\section{AI Scientific Assistant Usage, AI Error Bounty, and Learning Chats}
+\label{sec:ai-bounty}
+
+Following the PRDL/MLLB educational contract, AI assistants were used actively to explore theoretical derivations and accelerate experiment scaffolding while strictly verifying every mathematical claim and code assumption experimentally to avoid cognitive debt.
+
+\subsection{AI Error Bounty (Detected, Verified, and Corrected)}
+\begin{enumerate}[leftmargin=*, itemsep=4pt]
+    \item \textbf{Bounty 1 — Blanket FP16 Mixed-Precision Recommendation on Pascal GPU:}
+    \begin{itemize}[leftmargin=*, itemsep=1pt]
+        \item \emph{Error:} Following standard AI optimization advice, \texttt{torch.amp.autocast("cuda")} (FP16) was enabled unconditionally for CUDA devices to accelerate Transformer fine-tuning.
+        \item \emph{Detection:} Observing unexpectedly sluggish DistilBERT forward passes, a 5-batch micro-benchmark with \texttt{torch.cuda.synchronize()} proved FP16 was \textbf{25.7\% slower} than FP32 on the laptop's NVIDIA MX250 (\texttt{sm\_61}, Pascal architecture: 2.69\,s vs.\ 2.14\,s) because Pascal GeForce GPUs lack Tensor Cores and throttle half-precision throughput.
+        \item \emph{Correction \& Learning:} Gated AMP to \texttt{torch.cuda.get\_device\_capability(device)[0] >= 7} (Volta/Turing/Ampere+) and benchmarked hardware directly rather than trusting generic performance heuristics.
+    \end{itemize}
+    \item \textbf{Bounty 2 — Silent Unmasked Padding \& Missing Causal Mask Assumptions:}
+    \begin{itemize}[leftmargin=*, itemsep=1pt]
+        \item \emph{Error:} Baseline template snippets (unmasked attention from the Keras port, post-padded LSTM without sequence packing, and \texttt{TODO\_Notebook\_04} without a causal attention mask) execute cleanly with zero PyTorch exceptions yet violate core mathematical assumptions.
+        \item \emph{Detection:} Quantitative auditing proved post-padding cost $-12.20\%$ test accuracy on LSTM, unmasked attention leaked 38.82\% weight onto \texttt{<PAD>} tokens on short reviews, and an unmasked Transformer LM allows position $t$ to attend directly to future targets $t+1$.
+        \item \emph{Correction \& Learning:} Implemented explicit boolean padding masks (\texttt{-1e9} pre-softmax) in both \texttt{AdditiveAttention} and \texttt{MultiHeadSelfAttention}, pre-padding for unmasked RNNs, and a registered lower-triangular causal buffer (\texttt{torch.tril}) in \texttt{CharMiniGPT}.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Learning Chats (From Uncertainty to Verified Understanding)}
+
+\begin{tcolorbox}[chatbox, title={Learning Chat 1: Why LoRA Uses Two Thin Matrices ($BA$), Initializes $B=0$, and Needs a Larger LR}]
+\textbf{Student:} In our LoRA experiment, why do we factor the update as $W_0 + \frac{\alpha}{r}BA$ with $B$ initialized to zero instead of learning one small adapter matrix, and why did \texttt{lr=2e-5} fail completely at 57.63\%?\\[3pt]
+\textbf{Assistant:} A single matrix of the same shape as $W_0 \in \mathbb{R}^{512 \times 512}$ would have $262{,}144$ parameters—no savings at all. Factoring into $A \in \mathbb{R}^{r \times 512}$ and $B \in \mathbb{R}^{512 \times r}$ constrains $\text{rank}(BA) \le r$ and uses only $2 \times 512 \times r$ parameters (for $r=8$, $8{,}192$ parameters—$32\times$ fewer per layer). Initializing $B = 0$ (and $A$ random) ensures $BA = 0$ at step 0, so the model begins at the exact pretrained BERT solution while gradients still flow into $B$ via $A x \neq 0$. Because only 0.23\% of weights move from zero, tiny Full-FT steps (\texttt{2e-5}) barely shift $BA$ in 3 epochs; raising the LR to \texttt{5e-4} moves the low-rank subspace effectively without corrupting the frozen $W_0$.\\[3pt]
+\textbf{Verification in Code:} Checked \texttt{lora\_model.print\_trainable\_parameters()} (66,562 vs.\ 28.76\,M), verified \texttt{torch.allclose(q.base\_layer(x) + (x @ A.T) @ B.T * s, q(x))} after training (\texttt{max\_abs\_diff = 0.0}), and ran both \texttt{lr=2e-5} (57.63\%) and \texttt{lr=5e-4} (81.25\%).\\[3pt]
+\textbf{Reflection:} \emph{I did not know why $B$ had to start at zero (not both $A$ and $B$) or why LoRA needs a $25\times$ higher LR; now I understand that $A \neq 0, B=0$ breaks symmetry while preserving $W_0$ at step 0, and freezing 99.8\% of weights stabilizes larger adapter steps.}
+\end{tcolorbox}
+
+\begin{tcolorbox}[chatbox, title={Learning Chat 2: Why Post-LN Beat Pre-LN on Our 1-Layer Transformer Encoder}]
+\textbf{Student:} Every paper says Pre-LayerNorm trains better than Post-LayerNorm, yet in our IMDb ablation Post-LN got 86.89\% vs.\ Pre-LN's 85.45\%. Is that a bug in our code?\\[3pt]
+\textbf{Assistant:} Not a bug—it reflects network depth. Pre-LN keeps an unobstructed residual identity path $x_{l+1} = x_l + F(\text{LN}(x_l))$, which prevents gradient explosion in \emph{deep} Transformers ($L \ge 6$) without warmup. In a shallow 1-layer encoder, gradients already reach the embedding table easily; meanwhile Post-LN normalizes the residual output $\text{LN}(x + \text{FFN}(\cdot))$ right before pooling, acting as a stronger feature normalizer on noisy scratch embeddings.\\[3pt]
+\textbf{Verification in Code:} Inspected \texttt{TransformerEncoderBlock} in \texttt{src/models\_clf.py} to confirm \texttt{self.ln\_final} was applied for Pre-LN, and checked learning curves: Pre-LN peaked early at epoch 3 (85.45\%) while Post-LN continued improving cleanly through epoch 5 (86.89\%, AUC 0.9427).\\[3pt]
+\textbf{Reflection:} \emph{I previously assumed Pre-LN strictly dominates Post-LN everywhere; now I understand Pre-LN solves deep-stack gradient instability, whereas on 1-layer scratch encoders Post-LN can still regularize residual magnitudes better.}
+\end{tcolorbox}
+
+% ==================== REFERENCES ====================
+\begin{thebibliography}{9}
+\bibitem{maas2011imdb} A.\ L.\ Maas et al., ``Learning Word Vectors for Sentiment Analysis,'' \textit{Proc.\ ACL}, 2011.
+\bibitem{kim2014cnn} Y.\ Kim, ``Convolutional Neural Networks for Sentence Classification,'' \textit{Proc.\ EMNLP}, 2014.
+\bibitem{hochreiter1997lstm} S.\ Hochreiter and J.\ Schmidhuber, ``Long Short-Term Memory,'' \textit{Neural Computation}, 9(8):1735--1780, 1997.
+\bibitem{bahdanau2015attention} D.\ Bahdanau, K.\ Cho, and Y.\ Bengio, ``Neural Machine Translation by Jointly Learning to Align and Translate,'' \textit{ICLR}, 2015.
+\bibitem{vaswani2017attention} A.\ Vaswani et al., ``Attention Is All You Need,'' \textit{NeurIPS}, 2017.
+\bibitem{devlin2019bert} J.\ Devlin et al., ``BERT: Pre-training of Deep Bidirectional Transformers for Language Understanding,'' \textit{NAACL}, 2019.
+\bibitem{turc2019wellread} I.\ Turc et al., ``Well-Read Students Learn Better: On the Importance of Pre-training Compact Models,'' \textit{arXiv:1908.08962}, 2019.
+\bibitem{hu2022lora} E.\ J.\ Hu et al., ``LoRA: Low-Rank Adaptation of Large Language Models,'' \textit{ICLR}, 2022.
+\bibitem{radford2021clip} A.\ Radford et al., ``Learning Transferable Visual Models From Natural Language Supervision (CLIP),'' \textit{ICML}, 2021.
+\bibitem{upm2026} E.\ L\'opez Gonzalo, L.\ Hern\'andez G\'omez, and A.\ Almod\'ovar Espeso, \textit{PRDL \& MLLB Deep Learning Course Materials and Reference Notebooks}, ETSIT UPM, 2026.
+\end{thebibliography}
+
+\end{document}

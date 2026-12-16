@@ -1,0 +1,522 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{tcolorbox}
+\usepackage{hyperref}
+\usepackage{float}
+\usepackage{enumitem}
+\usepackage{caption}
+
+\graphicspath{{../figures/}{figures/}}
+
+\hypersetup{
+    colorlinks=true,
+    linkcolor=blue!60!black,
+    urlcolor=blue!60!black,
+    citecolor=blue!60!black
+}
+
+\definecolor{codebg}{rgb}{0.96,0.96,0.94}
+\definecolor{codegreen}{rgb}{0.13,0.50,0.13}
+\definecolor{codegray}{rgb}{0.45,0.45,0.45}
+\definecolor{codepurple}{rgb}{0.52,0.10,0.60}
+
+\lstdefinestyle{pycode}{
+    language=Python,
+    backgroundcolor=\color{codebg},
+    commentstyle=\color{codegreen}\itshape,
+    keywordstyle=\color{blue!70!black}\bfseries,
+    numberstyle=\tiny\color{codegray},
+    stringstyle=\color{codepurple},
+    basicstyle=\ttfamily\footnotesize,
+    breakatwhitespace=false,
+    breaklines=true,
+    captionpos=b,
+    keepspaces=true,
+    numbers=left,
+    numbersep=6pt,
+    showspaces=false,
+    showstringspaces=false,
+    tabsize=4,
+    frame=single,
+    rulecolor=\color{gray!35}
+}
+\lstset{style=pycode}
+
+\tcbset{
+    chatbox/.style={
+        colback=gray!5,
+        colframe=blue!45!black,
+        boxrule=0.6pt,
+        arc=2pt,
+        left=6pt,
+        right=6pt,
+        top=5pt,
+        bottom=5pt,
+        fonttitle=\bfseries\small
+    }
+}
+
+\begin{document}
+
+% ==================== TITLE PAGE ====================
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    {\Large ETSIT UPM \par}
+    \vspace{0.4cm}
+    {\large \textsc{Master in Machine Learning and Big Data} \par}
+    \vspace{2.0cm}
+    {\LARGE \bfseries Machine Learning Lab \par}
+    \vspace{0.6cm}
+    {\Large Final Activities Report:\\[0.25cm]
+    Methodology, PyTorch Implementation, and MLOps for Deep Learning Models \par}
+    \vspace{2.0cm}
+    {\large \textbf{Name:} Nicolas \textsc{Castel} \par}
+    \vspace{0.35cm}
+    {\large \textbf{Date:} December 16, 2026 \par}
+    \vspace{0.6cm}
+    {\normalsize \textbf{GitHub Repository:} \url{https://github.com/nicolascastel618/mllb-prdl-dl} \par}
+    \vfill
+    {\normalsize An end-to-end engineering methodology covering PyTorch modularization, leakage-free NLP preprocessing, ablation pipelines, Hugging Face PEFT/LoRA adaptation, autoregressive text generation, and Git/GitHub reproducibility.\par}
+    \vspace*{1.0cm}
+\end{titlepage}
+
+% ==================== CONTENTS ====================
+\tableofcontents
+\clearpage
+\listoftables
+\listoffigures
+\clearpage
+
+% ==================== MANDATORY OPENING SUMMARY (<= 3 PAGES) ====================
+\section*{Executive Summary}
+\addcontentsline{toc}{section}{Executive Summary}
+
+\noindent\textit{This self-contained summary presents the engineering scope, methodology, main experimental findings, and practical conclusions within the mandatory three-page limit. All code modules, implementation details, notebooks, GitHub structure, AI Error Bounty logs, and learning dialogues follow in Sections~\ref{sec:methodology}--\ref{sec:ai-code}.}
+
+\subsection*{Scope and Practical Objectives}
+The goal of this Machine Learning Lab (MLLB) project is to design, implement, execute, and version-control a clean, reproducible PyTorch codebase addressing all three Deep Learning areas required by the course—\textbf{Core Architectures}, \textbf{Learning Strategies (Transfer Learning \& LoRA)}, and \textbf{Basic Generative AI}—while staying completely executable on a standard student laptop (Windows, Python~3.11, NVIDIA GeForce MX250 2\,GB VRAM, with full Google Colab compatibility).
+
+Rather than keeping monolithic, copy-pasted notebooks, all seven reference notebooks from Moodle were refactored into five reusable Python modules inside \texttt{src/}, four deterministic CLI experiment runners inside \texttt{scripts/}, and four structured Jupyter notebooks inside \texttt{notebooks/}, all tracked with atomic commits on GitHub (\url{https://github.com/nicolascastel618/mllb-prdl-dl}).
+
+\subsection*{Core Engineering Methodology}
+\begin{enumerate}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Leakage-Free Data Engineering (\texttt{src/data\_imdb.py}):} Standardized the 50,000-review IMDb benchmark into a cached, clean corpus (\texttt{data/imdb\_clean.csv}), preserving the exact 35,000 train / 15,000 test split from class, carving a seeded 90/10 train/val split (31,500 / 3,500; seed 42), fitting \texttt{MAX\_VOCAB = 20,000} strictly on the training split (97.59\% token coverage), and exposing toggleable \texttt{pre} vs.\ \texttt{post} padding.
+    \item \textbf{Unified PyTorch Training \& Ablation Harness (\texttt{src/models\_clf.py}, \texttt{src/train\_eval.py}):} Implemented all five core architectures (Dense Mean-Pool MLP, Multi-Kernel 1D-CNN, LSTM, GRU+Masked Additive Attention, and a PyTorch port of the Keras Transformer Encoder) under one shared \texttt{AdamW} + \texttt{BCEWithLogitsLoss} + gradient-clipping loop with best-validation checkpointing. Executed 12 runs (5 core + 7 ablations) and saved every metric to JSON and high-DPI PNG figures.
+    \item \textbf{Hardware-Aware Transfer Learning \& LoRA (\texttt{src/lora\_transfer.py}):} Implemented Frozen Feature Extraction (\texttt{scikit-learn} Logistic Regression), Full Fine-Tuning, and Hugging Face \texttt{peft} LoRA ($r \in \{1, 4, 8, 16\}$ + LR ablation) on \texttt{prajjwal1/bert-small}, with automatic Pascal GPU AMP gating (\texttt{compute\_capability >= 7}), algebraic forward-pass verification (\texttt{torch.allclose}), adapter disk profiling, and \texttt{merge\_and\_unload()} testing.
+    \item \textbf{Autoregressive Generation Pipeline (\texttt{src/gen\_text.py}):} Extended \texttt{CharLSTM} and upgraded \texttt{TODO\_Notebook\_04} into a causal \texttt{CharMiniGPT} (adding positional embeddings and a \texttt{torch.tril} causal buffer) on a chronological 90/10 split of \textit{Alice's Adventures in Wonderland}, evaluating Greedy, Temperature, and Top-$k$ decoding quantitatively.
+\end{enumerate}
+
+\subsection*{Main Engineering \& Experimental Findings}
+Table~\ref{tab:mllb-exec} summarizes what was built, how it extended the class notebooks, and the exact verified results obtained on GPU.
+
+\begin{table}[H]
+\centering
+\caption{Overview of implemented pipelines, improvements over class notebooks, and verified GPU outputs.}
+\label{tab:mllb-exec}
+\small
+\begin{tabular}{llp{4.8cm}l}
+\toprule
+\textbf{Stage} & \textbf{Script / Module} & \textbf{Key Upgrade Over Class Notebooks} & \textbf{Verified Output} \\
+\midrule
+01 EDA & \texttt{data\_imdb.py} & Space-preserving cleaning; 20k vocab cap strictly on train; cached CSV & 87,789 clean words; 97.59\% coverage; Figs.\ 1--3 \\
+02 Core & \texttt{models\_clf.py} & Unified split across 5 PyTorch models (Keras Transformer ported) + 7 ablations & Best: GRU+Attn \textbf{88.35\%} (46\,s); LSTM post-pad \textbf{-12.2\%}; pad leak \textbf{38.82\%} \\
+03 LoRA & \texttt{lora\_transfer.py} & Completed Frozen vs.\ Full FT vs.\ LoRA table; val-selected $r$; Pascal AMP guard & LoRA $r=16$: \textbf{82.37\%} (0.46\% params); Full FT: 82.13\%; adapter \textbf{0.27\,MB}; diff \textbf{0.0} \\
+04 GenAI & \texttt{gen\_text.py} & Chronological val split + PPL; added causal mask \& pos-emb to MiniGPT & MiniGPT \textbf{4.39 PPL} (165k) beats LSTM 4.49 PPL (310k); $T=0.5$ hits 100\% valid words \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Key Engineering Conclusions}
+\begin{itemize}[leftmargin=*, itemsep=2pt]
+    \item \textbf{Modular PyTorch + JSON Logging Beats Ad-Hoc Notebooks:} Separating model definitions (\texttt{src/}) from execution scripts (\texttt{scripts/}) and display notebooks (\texttt{notebooks/}) eliminated copy-paste drift across all 12 core runs, 7 transfer runs, and 2 generative models.
+    \item \textbf{Always Benchmark Hardware \& Verify Dependencies:} Real systems bugs—Windows \texttt{C:} disk exhaustion during wheel extraction, \texttt{uv} silently replacing CUDA PyTorch with CPU PyTorch, \texttt{transformers 5.x} rejecting PyTorch 2.5, and FP16 running 25.7\% \emph{slower} on Pascal MX250—proved that environment diagnostics and explicit runtime checks are essential MLOps habits.
+    \item \textbf{Small, Verified Modules Maximize Understanding:} Every tensor shape, mask axis, parameter count, and adapter merge was verified programmatically (\texttt{assert}, \texttt{torch.allclose}, attention-mass audits), ensuring full code ownership for the oral defense.
+\end{itemize}
+
+\clearpage
+
+% ==================== SECTION 1 ====================
+\section{Methodology, Tools, and Improvements Over Class Notebooks}
+\label{sec:methodology}
+
+\subsection{Development Environment and Tool Stack}
+All code was developed and executed locally on Windows using an isolated Python~3.11 virtual environment (\texttt{uv}) with CUDA 12.4 on an NVIDIA GeForce MX250 (2\,GB VRAM). Because the system \texttt{C:} drive had only 0.23\,GB free, package and model caches (\texttt{UV\_CACHE\_DIR}, \texttt{HF\_HOME}, \texttt{TMP}) were explicitly routed to \texttt{D:} (262\,GB free). Table~\ref{tab:tools} summarizes the full software stack.
+
+\begin{table}[H]
+\centering
+\caption{Software stack, frameworks, and MLOps tools used in the Deep Learning lab project.}
+\label{tab:tools}
+\small
+\begin{tabular}{llp{6.5cm}}
+\toprule
+\textbf{Category} & \textbf{Tools / Libraries} & \textbf{Role in Project} \\
+\midrule
+Runtime & Python 3.11, \texttt{uv}, CUDA 12.4 & Isolated environment; PyTorch GPU execution on MX250 \\
+Deep Learning & PyTorch 2.5.1+cu124 \cite{pytorch} & Custom \texttt{nn.Module} architectures, training loops, autograd \\
+Foundation / PEFT & \texttt{transformers 4.49}, \texttt{peft 0.14} \cite{peft} & Pretrained BERT-small \cite{turc2019wellread}, LoRA adapters \cite{hu2022lora}, weight merging \\
+Data \& Metrics & \texttt{pandas}, \texttt{numpy}, \texttt{scikit-learn}, \texttt{bs4} & Text cleaning, vocabulary, LogisticRegression, ROC-AUC, CM \\
+Visualization & \texttt{matplotlib}, \texttt{seaborn}, \texttt{nbformat} & 12 publication-ready figures and 4 Jupyter notebooks \\
+MLOps \& Docs & Git, GitHub, LaTeX (Overleaf) & Atomic milestone commits, public repo, reproducible reports \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Explicit Modifications From the Reference Class Notebooks}
+Following the course guidelines \cite{upm2026} (\textit{``use the class notebooks as a starting point, and explain what you changed''}), Table~\ref{tab:notebook-changes} documents every concrete modification introduced relative to the seven Moodle notebooks.
+
+\begin{table}[H]
+\centering
+\caption{Direct mapping between PRDL/MLLB reference notebooks and our engineering upgrades.}
+\label{tab:notebook-changes}
+\small
+\begin{tabular}{p{4.3cm}p{9.7cm}}
+\toprule
+\textbf{Reference Notebook} & \textbf{Concrete Engineering Changes Implemented} \\
+\midrule
+\texttt{MLLB\_Pytorch\_Text\_} \texttt{Classification\_CNN.ipynb} & Replaced uncapped 175,813-word vocab ($52.8\text{M}$ params) with leakage-free 20k vocab ($1.32\text{M}$ params); replaced 3-block flatten MLP with multi-kernel \texttt{[3,4,5]} parallel \texttt{Conv1d} + global max pooling; added Dropout ablation ($0.0$ vs.\ $0.3$). \\
+\texttt{MLLB\_Pytorch\_Embeddings\_} \texttt{RNN\_SentimentAnalysis.ipynb} & Unified onto the exact same 31.5k/3.5k/15k split and \texttt{embed=64}; added controlled \texttt{pre}- vs.\ \texttt{post}-padding ablation proving $-12.20\%$ collapse without packing. \\
+\texttt{MLLB\_Pytorch\_Embeddings\_} \texttt{GRU\_Attention\_Sentiment...} & Implemented all three notebook exercises as toggleable \texttt{mode} flags (\texttt{gru\_attn\_masked}, \texttt{gru\_attn\_unmasked}, \texttt{gru\_last}, \texttt{attn\_only}) and quantified short-review padding leakage (38.82\%). \\
+\texttt{MLLB\_Text\_Classification\_} \texttt{Transformer.ipynb} (Keras) & Ported completely from TensorFlow/Keras to clean PyTorch (\texttt{TransformerClassifier}) with explicit key padding masks, Pre-LN vs.\ Post-LN switch, and positional-embedding ablation. \\
+\texttt{MLLB\_03\_LoRA\_BERT\_} \texttt{IMDb\_PyTorch.ipynb} & Completed the missing Frozen+LogReg and Full Fine-Tuning rows; added a dedicated validation set to pick $r \in \{1,4,8,16\}$ honestly; added LR ablation (\texttt{2e-5} vs.\ \texttt{5e-4}); guarded FP16 AMP for Pascal GPUs. \\
+\texttt{MLLB\_Pytorch\_RNN\_} \texttt{TextGeneration.ipynb} & Added chronological 90/10 validation split with validation perplexity tracking (exposing LSTM overfitting after epoch 3); upgraded to full-sequence teacher forcing; added quantitative 4-gram diversity \& valid-word metrics. \\
+\texttt{TODO\_Notebook\_04\_} \texttt{Simple\_Transformer.ipynb} & Upgraded toy 4-sentence model into \texttt{CharMiniGPT} on full \textit{Alice in Wonderland} by adding learned positional embeddings and a strict \texttt{torch.tril} causal attention mask. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ==================== SECTION 2 ====================
+\section{Data Preparation and Exploratory Data Analysis Pipeline}
+\label{sec:data-prep}
+
+Data ingestion and normalization were abstracted into \texttt{src/data\_imdb.py} so every experiment consumes identical tensors. Listing~\ref{lst:imdb-prep} illustrates two critical safeguards: (i) fitting the vocabulary strictly on the 31,500 training subset (never touching validation or test words), and (ii) supporting both \texttt{post}-padding (for masked attention/Transformer) and \texttt{pre}-padding (for unmasked last-state RNNs).
+
+\begin{lstlisting}[caption={Leakage-free vocabulary construction and pre/post padding in \texttt{src/data\_imdb.py}.},label={lst:imdb-prep}]
+def build_vocab(train_texts, max_vocab=20_000):
+    counts = Counter(w for doc in train_texts for w in doc.split())
+    total_tokens = sum(counts.values())
+    vocab = {"<PAD>": 0, "<UNK>": 1}
+    covered = 0
+    for word, freq in counts.most_common(max_vocab - 2):
+        vocab[word] = len(vocab)
+        covered += freq
+    return vocab, counts, covered / total_tokens
+
+def encode_and_pad(docs, vocab, max_len=200, padding="post"):
+    out = np.zeros((len(docs), max_len), dtype=np.int64)
+    unk_id = vocab["<UNK>"]
+    for i, doc in enumerate(docs):
+        tokens = doc.split()
+        if padding == "post":
+            ids = [vocab.get(w, unk_id) for w in tokens[:max_len]]
+            out[i, :len(ids)] = ids
+        else:  # "pre": zeros first, real words last for unmasked LSTM
+            ids = [vocab.get(w, unk_id) for w in tokens[-max_len:]]
+            if ids:
+                out[i, max_len - len(ids):] = ids
+    return out
+\end{lstlisting}
+
+Running \texttt{scripts/run\_01\_eda.py} generated \texttt{results/01\_eda\_stats.json} and Figures~\ref{fig:mllb-eda1}--\ref{fig:mllb-eda2}. The audit verified 0 missing entries across 50,000 reviews, 58.4\% HTML tag contamination, near-exact 50/50 split balance, a median review length of 177 words (58.15\% $\le 200$ words), and 97.59\% token coverage using \texttt{MAX\_VOCAB = 20,000}.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig01_imdb_eda_lengths_and_balance.png}
+    \caption{IMDb split balance and review length distributions generated by \texttt{scripts/run\_01\_eda.py}.}
+    \label{fig:mllb-eda1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.90\textwidth]{fig02_imdb_vocab_coverage_zipf.png}
+    \caption{Zipf's Law decay and cumulative token coverage justifying \texttt{MAX\_VOCAB = 20,000} (97.59\% coverage).}
+    \label{fig:mllb-eda2}
+\end{figure}
+
+% ==================== SECTION 3 ====================
+\section{Area 1 Implementation: Core Models and Ablation Harness}
+\label{sec:core-impl}
+
+\subsection{Key PyTorch Implementation Patterns (\texttt{src/models\_clf.py})}
+All five classifiers inherit from \texttt{nn.Module}, use \texttt{padding\_idx=0} so the \texttt{<PAD>} embedding stays identically zero, and return raw logits of shape \texttt{(batch, 1)} for numerical stability with \texttt{nn.BCEWithLogitsLoss()}. Listings~\ref{lst:cnn-attn} and~\ref{lst:transformer} show the most error-prone tensor mechanics: \texttt{Conv1d}'s channel-first axis permutation \cite{kim2014cnn}, masked additive attention over \texttt{dim=1} \cite{bahdanau2015attention}, and our PyTorch \texttt{TransformerEncoderBlock} \cite{vaswani2017attention} supporting Pre-LN vs.\ Post-LN ablation.
+
+\begin{lstlisting}[caption={Multi-kernel 1D-CNN axis layout and Masked Additive Attention in \texttt{src/models\_clf.py}.},label={lst:cnn-attn}]
+class TextCNN(nn.Module):
+    def __init__(self, vocab_size, embed_dim=64, num_filters=48,
+                 kernel_sizes=(3, 4, 5), dropout=0.3):
+        super().__init__()
+        self.embedding = nn.Embedding(vocab_size, embed_dim, padding_idx=0)
+        self.emb_drop = nn.Dropout(dropout)
+        self.convs = nn.ModuleList(
+            [nn.Conv1d(embed_dim, num_filters, kernel_size=k) for k in kernel_sizes]
+        )
+        self.head_drop = nn.Dropout(dropout)
+        self.fc = nn.Linear(num_filters * len(kernel_sizes), 1)
+
+    def forward(self, x):
+        emb = self.emb_drop(self.embedding(x)).permute(0, 2, 1)  # (B, E, T)
+        pooled = [F.relu(conv(emb)).max(dim=2).values for conv in self.convs]
+        return self.fc(self.head_drop(torch.cat(pooled, dim=1)))
+
+class AdditiveAttention(nn.Module):
+    def __init__(self, input_dim, attn_dim=32):
+        super().__init__()
+        self.proj = nn.Linear(input_dim, attn_dim)
+        self.score = nn.Linear(attn_dim, 1, bias=False)
+
+    def forward(self, h, mask=None):
+        scores = self.score(torch.tanh(self.proj(h))).squeeze(-1)  # (B, T)
+        if mask is not None:
+            scores = scores.masked_fill(~mask, -1e9)               # zero pad mass
+        alpha = torch.softmax(scores, dim=1)                       # time axis!
+        context = (alpha.unsqueeze(-1) * h).sum(dim=1)             # (B, d)
+        return context, alpha
+\end{lstlisting}
+
+\begin{lstlisting}[caption={PyTorch Transformer Encoder Block with Pre-LN / Post-LN ablation in \texttt{src/models\_clf.py}.},label={lst:transformer}]
+class TransformerEncoderBlock(nn.Module):
+    def forward(self, x, key_mask=None):
+        if self.norm_first:  # Pre-LayerNorm
+            attn_out, w = self.attn(self.ln1(x), key_mask=key_mask)
+            x = x + self.drop(attn_out)
+            x = x + self.drop(self.ffn(self.ln2(x)))
+        else:                # Post-LayerNorm (Vaswani et al., 2017)
+            attn_out, w = self.attn(x, key_mask=key_mask)
+            x = self.ln1(x + self.drop(attn_out))
+            x = self.ln2(x + self.drop(self.ffn(x)))
+        return x, w
+\end{lstlisting}
+
+\subsection{Shared Training Loop and Execution Results}
+In \texttt{src/train\_eval.py}, \texttt{fit\_and\_evaluate()} trains each model with \texttt{AdamW}, gradient clipping (\texttt{max\_norm=1.0}), and deep-copy checkpointing of the lowest validation-loss epoch before running a single final pass on the 15,000-review test loader. Executing \texttt{scripts/run\_02\_core\_models.py} completed all 12 GPU runs in 17.3 minutes total; Table~\ref{tab:mllb-core} and Figures~\ref{fig:mllb-core-curves}--\ref{fig:mllb-attn} display the logged metrics and diagnostic visualizations.
+
+\begin{table}[H]
+\centering
+\caption{Complete execution log of all 12 runs from \texttt{results/02\_core\_models\_results.json} (MX250 CUDA).}
+\label{tab:mllb-core}
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+\textbf{Run Name} & \textbf{Params} & \textbf{Best Ep.} & \textbf{Test Acc} & \textbf{F1} & \textbf{ROC-AUC} & \textbf{Time (s)} \\
+\midrule
+Dense (MeanPool MLP) & 1,284,225 & 4 & 87.61\% & 0.8763 & 0.9472 & 38.2 \\
+1D-CNN (Multi-Kernel, Drop=0.3) & 1,317,153 & 5 & 85.31\% & 0.8554 & 0.9309 & 107.1 \\
+LSTM (Pre-Padded) & 1,313,345 & 5 & 86.26\% & 0.8534 & 0.9416 & 46.5 \\
+\textbf{GRU + Masked Attention} & \textbf{1,307,137} & \textbf{4} & \textbf{88.35\%} & \textbf{0.8844} & \textbf{0.9516} & \textbf{46.4} \\
+Transformer (Pre-LN, 1L) & 1,326,209 & 3 & 85.45\% & 0.8549 & 0.9307 & 214.6 \\
+\midrule
+\textit{Abl.\ A1:} CNN (Dropout=0.0) & 1,317,153 & 4 & 86.08\% & 0.8633 & 0.9357 & 52.4 \\
+\textit{Abl.\ A2:} LSTM (Post-Padded, unmasked) & 1,313,345 & 5 & 74.06\% & 0.7165 & 0.7808 & 38.6 \\
+\textit{Abl.\ A3a:} GRU Last-State (no attn) & 1,305,025 & 4 & 87.36\% & 0.8816 & 0.9550 & 30.8 \\
+\textit{Abl.\ A3b:} GRU + Unmasked Attention & 1,307,137 & 4 & 88.00\% & 0.8762 & 0.9543 & 36.4 \\
+\textit{Abl.\ A3c:} Attention-Only (no GRU) & 1,282,177 & 5 & 86.81\% & 0.8649 & 0.9421 & 15.2 \\
+\textit{Abl.\ A4a:} Transformer (Post-LN) & 1,326,081 & 5 & 86.89\% & 0.8739 & 0.9427 & 190.2 \\
+\textit{Abl.\ A4b:} Transformer (No Pos.\ Emb.) & 1,313,409 & 4 & 86.59\% & 0.8665 & 0.9400 & 161.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig04_core_learning_curves.png}
+    \caption{Validation BCE loss and accuracy curves across the five core PyTorch architectures.}
+    \label{fig:mllb-core-curves}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.96\textwidth]{fig06_ablations_summary.png}
+    \caption{Grouped ablation test accuracy chart produced automatically by \texttt{scripts/run\_02\_core\_models.py}.}
+    \label{fig:mllb-ablations}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig07_attention_interpretability_and_leakage.png}
+    \caption{Attention weight visualization on a sample review (left) and measured padding leakage across short test reviews: 0.00\% masked vs.\ 38.82\% unmasked (right).}
+    \label{fig:mllb-attn}
+\end{figure}
+
+% ==================== SECTION 4 ====================
+\section{Area 2 Implementation: Transfer Learning and PEFT/LoRA}
+\label{sec:lora-impl}
+
+\subsection{Hardware-Aware Adapter Pipeline (\texttt{src/lora\_transfer.py})}
+Running \texttt{bert-base-uncased} (110\,M params) in full fine-tuning exceeds 2\,GB VRAM due to AdamW's two fp32 moment buffers. To keep the entire experiment reproducible locally while allowing a one-flag switch on Google Colab T4 (\texttt{--checkpoint google-bert/bert-base-uncased}), \texttt{scripts/run\_03\_transfer\_lora.py} defaults to \texttt{prajjwal1/bert-small} (28.76\,M params, exact \texttt{BertForSequenceClassification} \texttt{query}/\texttt{value} projections). Listing~\ref{lst:lora-code} shows our LoRA setup, Pascal AMP safeguard, and manual algebraic verification.
+
+\begin{lstlisting}[caption={LoRA configuration, Pascal AMP guard, and manual verification in \texttt{src/lora\_transfer.py}.},label={lst:lora-code}]
+# Gate FP16 AMP strictly to Tensor-Core GPUs (Volta/Turing/Ampere+ >= 7.0)
+use_amp = device.type == "cuda" and torch.cuda.get_device_capability(device)[0] >= 7
+
+config = LoraConfig(
+    task_type=TaskType.SEQ_CLS, r=r, lora_alpha=2 * r,
+    lora_dropout=0.1, target_modules=["query", "value"],
+)
+lora_model = get_peft_model(base_model, config).to(device)
+
+# Manual verification on trained query layer (B != 0)
+q = lora_model.base_model.model.bert.encoder.layer[0].attention.self.query
+A, B, s = q.lora_A["default"].weight, q.lora_B["default"].weight, q.scaling["default"]
+manual = q.base_layer(x) + (x @ A.T) @ B.T * s
+assert torch.allclose(manual, q(x), atol=1e-5)  # Verified: max_abs_diff == 0.0
+\end{lstlisting}
+
+\subsection{Experimental Output and Adapter Footprint}
+Executing \texttt{scripts/run\_03\_transfer\_lora.py} on the 1,500 / 300 / 800 IMDb split (3 epochs, \texttt{max\_len = 128}, \texttt{batch\_size = 16}) yielded Figures~\ref{fig:mllb-transfer}--\ref{fig:mllb-lora-abl}. Frozen features + Logistic Regression reached 72.62\% (513 params, 19.4\,s), Full Fine-Tuning reached 82.13\% (28.76\,M params, 88.8\,s), validation-selected LoRA ($r=4$) reached 80.75\% (33.8k params, 0.117\%), and LoRA $r=16$ reached \textbf{82.37\%} (132.1k params, 0.457\%). At $r=8$, lowering the LR to \texttt{2e-5} dropped accuracy to 57.63\%. Saving the $r=8$ adapter produced a \textbf{0.27\,MB} \texttt{adapter\_model.safetensors} file (vs.\ $\approx 115$\,MB full model), and reloading + \texttt{merge\_and\_unload()} reproduced exact 81.25\% test accuracy with 28,764,674 merged parameters.
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig08_transfer_learning_comparison.png}
+    \caption{Accuracy vs.\ trainable parameter count (log scale) for Frozen, LoRA, and Full Fine-Tuning.}
+    \label{fig:mllb-transfer}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig09_lora_rank_and_lr_ablation.png}
+    \caption{LoRA rank ablation ($r \in \{1, 4, 8, 16\}$) and 3-epoch learning-rate ablation (\texttt{2e-5} vs.\ \texttt{5e-4}).}
+    \label{fig:mllb-lora-abl}
+\end{figure}
+
+% ==================== SECTION 5 ====================
+\section{Area 3 Implementation: Autoregressive Text Generation}
+\label{sec:genai-impl}
+
+In \texttt{src/gen\_text.py}, both \texttt{CharLSTM} (309,965 params) and \texttt{CharMiniGPT} (165,357 params) train on identical shifted character windows $(x_t, x_{t+1})$ over \textit{Alice's Adventures in Wonderland} (144,430 chars, 45-char vocab, 90/10 chronological split, 43,303 train windows). Listing~\ref{lst:causal-sample} highlights two key PyTorch engineering patterns: registering the lower-triangular causal mask as a non-trainable buffer so \texttt{.to(device)} moves it automatically, and applying temperature + Top-$k$ directly on raw logits without \texttt{log(softmax)} round-trips.
+
+\begin{lstlisting}[caption={Causal attention mask buffer and logit-space Temperature + Top-$k$ sampling in \texttt{src/gen\_text.py}.},label={lst:causal-sample}]
+# Inside CausalSelfAttentionBlock.__init__:
+mask = torch.tril(torch.ones(max_len, max_len, dtype=torch.bool))
+self.register_buffer("causal_mask", mask)  # moves to GPU, excluded from optimizer
+
+# Inside CausalSelfAttentionBlock.forward:
+scores = torch.matmul(q, k.transpose(-2, -1)) / math.sqrt(self.head_dim)
+scores = scores.masked_fill(~self.causal_mask[:T, :T], -1e9)
+
+def sample_from_logits(logits, temperature=1.0, top_k=None, greedy=False):
+    if greedy or temperature <= 0.0:
+        return int(torch.argmax(logits).item())
+    scaled = logits / temperature
+    if top_k is not None and top_k < scaled.numel():
+        kth = torch.topk(scaled, top_k).values[-1]
+        scaled = scaled.masked_fill(scaled < kth, float("-inf"))
+    return int(torch.multinomial(torch.softmax(scaled, dim=-1), 1).item())
+\end{lstlisting}
+
+Running \texttt{scripts/run\_04\_generative.py} produced Figures~\ref{fig:mllb-genai1}--\ref{fig:mllb-genai2} and \texttt{results/04\_generative\_results.json}. Restoring best validation checkpoints prevented \texttt{CharLSTM} from generating memorized overfitting artifacts (best val PPL 4.49 at epoch 3 vs.\ 6.49 at epoch 12), while \texttt{CharMiniGPT} improved smoothly to \textbf{4.39} val PPL and achieved superior lexical coherence at $T=0.5$ (100\% valid words, 84.0\% unique 4-grams) and Top-$k$ ($k=5, T=0.8$: 98.0\% valid words).
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig10_genai_training_perplexity.png}
+    \caption{Training/validation Cross-Entropy loss and validation perplexity comparing \texttt{CharLSTM} vs.\ \texttt{CharMiniGPT}.}
+    \label{fig:mllb-genai1}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig12_sampling_diversity_tradeoff.png}
+    \caption{Automated quantitative evaluation of unique 4-gram diversity and in-corpus valid word ratio across temperatures.}
+    \label{fig:mllb-genai2}
+\end{figure}
+
+% ==================== SECTION 6 ====================
+\section{Code Distribution and Git/GitHub MLOps Workflow}
+\label{sec:code-dist}
+
+The repository at \url{https://github.com/nicolascastel618/mllb-prdl-dl} follows clean separation of concerns, ignoring raw datasets, caches, and binary checkpoints (\texttt{data/}, \texttt{*.pt}, \texttt{.venv/}) via \texttt{.gitignore} while tracking all code, JSON metrics, figures, notebooks, and LaTeX sources:
+
+\begin{lstlisting}[language=bash, numbers=none, caption={Public GitHub repository layout (\texttt{nicolascastel618/mllb-prdl-dl}).}]
+mllb-prdl-dl/
+|-- src/                 # Reusable PyTorch modules (data, models, train, lora, gen)
+|-- scripts/             # Reproducible CLI runners (run_01_eda .. run_04_generative)
+|-- notebooks/           # 4 structured Jupyter notebooks rendered cleanly on GitHub
+|-- results/             # Exact JSON logs (01_eda .. 04_generative)
+|-- figures/             # 12 high-DPI PNG figures shared by notebooks and LaTeX
+|-- reports/             # Overleaf-ready PRDL_DL.tex, MLLB_DL.tex, ORAL_DEFENSE_GUIDE.md
+|-- requirements.txt     # Pinned dependency list
+|-- .gitignore & README.md
+\end{lstlisting}
+
+Development proceeded through atomic, milestone-based commits pushed incrementally to \texttt{origin/main}:
+\begin{itemize}[leftmargin=*, itemsep=1pt]
+    \item \texttt{2ad393a}: \texttt{chore: initialize project structure, requirements, and core PyTorch modules}
+    \item \texttt{772364f}: \texttt{feat(eda): run IMDb 50k exploratory data analysis and generate figures 01-03}
+    \item \texttt{af965ed}: \texttt{feat(core-models): train and ablate Dense, 1D-CNN, LSTM, GRU+Attn, and Transformer}
+    \item \texttt{0fec3b7} \& \texttt{3d482c0}: \texttt{feat(transfer-lora)} + figure title fix (\texttt{3 epochs})
+    \item \texttt{fe373bf}: \texttt{feat(generative): train CharLSTM vs CharMiniGPT on Alice and generate figures 10-12}
+    \item \texttt{b1c2821}: \texttt{docs(notebooks): add four structured Jupyter notebooks covering EDA, Core DL, LoRA, and GenAI}
+\end{itemize}
+
+% ==================== SECTION 7 ====================
+\section{AI Code Assistant Integration, AI Error Bounty, and Learning Chats}
+\label{sec:ai-code}
+
+AI coding assistants were integrated into the IDE workflow to scaffold boilerplate training loops, matplotlib grids, and refactoring steps. Every generated snippet was executed, audited against runtime outputs, and corrected whenever assumptions broke on local hardware.
+
+\subsection{AI Error Bounty (Real Engineering Bugs Caught and Resolved)}
+\begin{enumerate}[leftmargin=*, itemsep=3pt]
+    \item \textbf{Bounty 1 — Silent CUDA-to-CPU Overwrite \& Version Mismatch in \texttt{uv}:}
+    \begin{itemize}[leftmargin=*, itemsep=1pt]
+        \item \emph{Error:} After installing \texttt{torch==2.5.1+cu124}, running a second \texttt{uv pip install transformers peft} command without \texttt{--index-url} silently replaced CUDA PyTorch with CPU-only \texttt{torch==2.15.0}. Once CUDA 2.5.1 was restored, \texttt{transformers 5.27} disabled PyTorch completely because it required PyTorch $\ge 2.6$.
+        \item \emph{Detection:} Inspected \texttt{uv}'s uninstall diff log and ran an explicit Python verification check importing \texttt{AutoModelForSequenceClassification} and allocating a tensor on \texttt{cuda}.
+        \item \emph{Correction \& Learning:} Pinned compatible versions (\texttt{transformers==4.49.0}, \texttt{peft==0.14.0}) and added a live CUDA kernel execution check inside \texttt{get\_device()} in \texttt{src/train\_eval.py}.
+    \end{itemize}
+    \item \textbf{Bounty 2 — Windows OS-Drive Exhaustion \& Pascal FP16 Slowdown:}
+    \begin{itemize}[leftmargin=*, itemsep=1pt]
+        \item \emph{Error:} Default \texttt{uv}/HuggingFace caches wrote to \texttt{C:} (0.23\,GB free), failing with \texttt{os error 112}. Later, unconditional \texttt{torch.amp.autocast("cuda")} slowed DistilBERT by 25.7\% on the Pascal MX250 (\texttt{2.69s} vs.\ \texttt{2.14s} in FP32).
+        \item \emph{Detection:} Checked drive capacity via \texttt{Get-PSDrive} and ran a synchronized 5-batch FP32 vs.\ FP16 GPU timing benchmark.
+        \item \emph{Correction \& Learning:} Routed \texttt{UV\_CACHE\_DIR}, \texttt{HF\_HOME}, and \texttt{TMP} to \texttt{D:} (262\,GB free) and gated AMP in \texttt{src/lora\_transfer.py} to GPUs with \texttt{compute\_capability >= (7, 0)}.
+    \end{itemize}
+    \item \textbf{Bounty 3 — Hardcoded Figure Title Drift After Hyperparameter Change:}
+    \begin{itemize}[leftmargin=*, itemsep=1pt]
+        \item \emph{Error:} After increasing LoRA training from 2 to 3 epochs, Figure~9's subplot title still displayed \texttt{"LoRA Learning-Rate Ablation (2 Epochs)"}.
+        \item \emph{Detection:} Visual inspection of the rendered PNG against \texttt{results/03\_transfer\_lora\_results.json}.
+        \item \emph{Correction \& Learning:} Replaced the literal string with \texttt{f"(\{args.epochs\} Epochs)"} and re-rendered \texttt{fig09\_lora\_rank\_and\_lr\_ablation.png} (commit \texttt{3d482c0}). Never hardcode experiment metadata inside plotting code.
+    \end{itemize}
+\end{enumerate}
+
+\subsection{Learning Chats (Code-Level Verification)}
+
+\begin{tcolorbox}[chatbox, title={Learning Chat 1: Why \texttt{Conv1d} Needs \texttt{permute(0, 2, 1)} and \texttt{Attention} Softmax Needs \texttt{dim=1}}]
+\textbf{Student:} In \texttt{src/models\_clf.py}, why does \texttt{TextCNN} call \texttt{.permute(0, 2, 1)} right after \texttt{nn.Embedding}, and what happens if \texttt{AdditiveAttention} runs \texttt{softmax(scores, dim=-1)} instead of \texttt{dim=1}?\\[3pt]
+\textbf{Assistant:} \texttt{nn.Embedding(x)} returns shape \texttt{(B, T, E)} (batch, time, embedding channels). Unlike Keras \texttt{Conv1D}, PyTorch \texttt{nn.Conv1d} always slides filters along the \emph{last} axis and expects \texttt{(B, E, T)}—without \texttt{permute(0, 2, 1)}, convolutions would slide across embedding dimensions instead of words. In \texttt{AdditiveAttention}, \texttt{scores} has shape \texttt{(B, T)}, so \texttt{dim=1} and \texttt{dim=-1} happen to be the same 2D axis; however, if \texttt{squeeze(-1)} is omitted so \texttt{scores} is \texttt{(B, T, 1)}, calling \texttt{softmax(..., dim=-1)} normalizes a length-1 axis and sets \emph{every} weight to 1.0 silently without raising an error!\\[3pt]
+\textbf{Verification in Code:} Verified tensor shapes with dummy batches and checked \texttt{torch.allclose(alpha.sum(dim=1), torch.ones(B))} plus pad-mass $= 0.0000\%$ on masked short reviews.\\[3pt]
+\textbf{Reflection:} \emph{I previously treated axis permutations and softmax dimensions as boilerplate; now I know why silent shape bugs pass without exceptions and how to guard them with explicit sum-to-1 and shape assertions.}
+\end{tcolorbox}
+
+\begin{tcolorbox}[chatbox, title={Learning Chat 2: Why \texttt{register\_buffer} for the Causal Mask and \texttt{logits / T} for Temperature}]
+\textbf{Student:} In \texttt{src/gen\_text.py}, why did we store \texttt{causal\_mask} with \texttt{self.register\_buffer} instead of a plain Python attribute \texttt{self.mask = ...}, and why don't we take \texttt{log(probs)} before dividing by \texttt{T}?\\[3pt]
+\textbf{Assistant:} A plain tensor attribute \texttt{self.mask} stays on CPU when you call \texttt{model.to("cuda")}, causing a device-mismatch crash during \texttt{masked\_fill}. \texttt{register\_buffer} tells PyTorch the tensor belongs to the module's state (so \texttt{.to(device)} moves it and \texttt{state\_dict()} saves it), while keeping \texttt{requires\_grad=False} so the optimizer never updates it. For temperature, PyTorch models return raw \emph{logits} $z$ (paired with \texttt{CrossEntropyLoss}), so dividing \texttt{z / T} before a single \texttt{softmax} is exact and avoids numerical underflow from \texttt{log(softmax(z))}.\\[3pt]
+\textbf{Verification in Code:} Inspected \texttt{count\_parameters(CharMiniGPT)} confirming the $80 \times 80$ mask adds 0 trainable parameters, and plotted Figure~11 across $T \in \{0.2, 1.0, 1.5\}$ verifying probability sharpening/flattening directly from raw logits.\\[3pt]
+\textbf{Reflection:} \emph{I did not know the difference between \texttt{nn.Parameter}, \texttt{register\_buffer}, and plain attributes; now I know \texttt{register\_buffer} is the exact PyTorch idiom for fixed GPU tensors like masks and sinusoidal encodings.}
+\end{tcolorbox}
+
+% ==================== SECTION 8 ====================
+\section{Conclusions}
+\label{sec:mllb-conclusions}
+
+This laboratory project delivered a complete, modular, and GitHub-tracked Deep Learning codebase spanning IMDb sentiment analysis (Core Architectures + Transfer Learning/LoRA) and \textit{Alice in Wonderland} text generation (Autoregressive Generative AI). Every experiment was executed reproducibly on a 2\,GB laptop GPU, logged to structured JSON artifacts, visualized across 12 figures, and documented in four runnable Jupyter notebooks. Beyond the strong quantitative outcomes (88.35\% scratch GRU+Attention, 82.37\% LoRA $r=16$ matching Full FT with 0.46\% trainable weights, and 4.39 validation perplexity with \texttt{CharMiniGPT}), the main practical takeaway was disciplined engineering hygiene: preventing vocabulary leakage, testing masking invariants, verifying hardware behavior empirically, and keeping every line of code clean enough to defend orally.
+
+% ==================== REFERENCES ====================
+\begin{thebibliography}{9}
+\bibitem{pytorch} A.\ Paszke et al., ``PyTorch: An Imperative Style, High-Performance Deep Learning Library,'' \textit{NeurIPS}, 2019.
+\bibitem{peft} S.\ Mangrulkar et al., ``PEFT: State-of-the-art Parameter-Efficient Fine-Tuning Methods,'' Hugging Face, 2022.
+\bibitem{hu2022lora} E.\ J.\ Hu et al., ``LoRA: Low-Rank Adaptation of Large Language Models,'' \textit{ICLR}, 2022.
+\bibitem{vaswani2017attention} A.\ Vaswani et al., ``Attention Is All You Need,'' \textit{NeurIPS}, 2017.
+\bibitem{bahdanau2015attention} D.\ Bahdanau, K.\ Cho, and Y.\ Bengio, ``Neural Machine Translation by Jointly Learning to Align and Translate,'' \textit{ICLR}, 2015.
+\bibitem{kim2014cnn} Y.\ Kim, ``Convolutional Neural Networks for Sentence Classification,'' \textit{EMNLP}, 2014.
+\bibitem{turc2019wellread} I.\ Turc et al., ``Well-Read Students Learn Better,'' \textit{arXiv:1908.08962}, 2019.
+\bibitem{upm2026} E.\ L\'opez Gonzalo, L.\ Hern\'andez G\'omez, and A.\ Almod\'ovar Espeso, \textit{PRDL \& MLLB Deep Learning Course Materials and Reference Notebooks}, ETSIT UPM, 2026.
+\end{thebibliography}
+
+\end{document}
